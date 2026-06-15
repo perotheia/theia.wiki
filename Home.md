@@ -60,6 +60,7 @@ See **[[Tutorial]]** for the full clean-host walkthrough.
 | **[[Architecture]]** | The runtime, the supervisor, and the FC catalog |
 | **[[Deployment-Manifest-Generation-and-Serialization]]** | The `.art` → manifest → JSON pipeline and its commands |
 | **[[Manifest-Structure-and-ARA-Requirements]]** | Adaptive-AUTOSAR doctrine and how Theia realizes it |
+| **[[Configuration-and-Migration]]** | params (static RO JSON) vs config (etcd proto), and the config-schema migration tooling |
 | **[[Advanced-Tools]]** | `tdb`, `rtdb`, and the supervisor GUI |
 | **[[MCP-and-Skills]]** | The artheia + rf-theia MCP servers and the Claude Code skills |
 
