@@ -5,7 +5,7 @@
 C++ **actor runtime** ("the Theia runtime"), with the whole system modeled in
 the **artheia** `.art` DSL and built with Bazel.
 
-It is a standalone git repository (`pero_theia`) carrying `artheia/` and
+It is a standalone git repository carrying `artheia/` and
 `third_party/etcd-cpp-apiv3/` as git submodules. You do **not** edit Theia's own
 tree to build an application — you scaffold a separate **consuming workspace**
 with `theia init`, bound to an installed `/opt/theia` prefix (the
