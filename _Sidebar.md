@@ -5,6 +5,7 @@
 - [[Architecture]]
 - [[Deployment-Manifest-Generation-and-Serialization|Deployment + Serialization]]
 - [[Manifest-Structure-and-ARA-Requirements|Manifests + ARA]]
+- [[Configuration-and-Migration|Configuration + Migration]]
 - [[Advanced-Tools]]
 - [[MCP-and-Skills]]
 

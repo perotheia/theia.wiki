@@ -69,7 +69,7 @@ AUTOSAR-named interface contract but run no process.
 | --- | --- | --- | --- |
 | `com` | Communication Management | the gRPC bridge (supervisor ↔ external tools); a two-codec proxy (nanopb on the Theia side, libprotobuf/gRPC on the wire) | ✅ |
 | `log` | Log & Trace | logs go **direct to the sink**; `log[trace]` is a logcat-style ring-buffer **trace hub** that observers `Subscribe` to over TIPC | ✅ |
-| `per` | Persistency | the sole etcd client (etcd at `127.0.0.1:2379`); config snapshots | ✅ |
+| `per` | Persistency | the config gatekeeper & sole etcd client (etcd at `127.0.0.1:2379`); stores per-node `config <Msg>` as digest-versioned proto bytes (NOT params — see [[Configuration-and-Migration]]) | ✅ |
 | `sm` | State Management | a `GenStateM` FSM | ✅ |
 | `ucm` | Update & Config Management | software update / config record | ✅ |
 | `shwa` | Safe Hardware Accelerator | pinned to the compute machine | ✅ |

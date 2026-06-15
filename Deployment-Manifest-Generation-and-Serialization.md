@@ -113,4 +113,4 @@ plus the ones you will meet:
 | `gen-rig` | bootstrap a vendor `rig.py` from a top-level `.art` |
 | `audit-manifest` | `.art` ↔ `rig.py` drift check |
 | `rig-deps` | the JSON the Bazel rig extension consumes |
-| `gen-etcd` | etcd seed schema for all node params |
+| `gen-etcd` | etcd seed for the per-node `config <Msg>` store (the dynamic config, NOT static params) |
