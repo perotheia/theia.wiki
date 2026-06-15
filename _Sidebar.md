@@ -3,8 +3,8 @@
 - [[Home]]
 - [[Tutorial]]
 - [[Architecture]]
-- [[Deployment-Manifest-Generation-and-Serialization|Deployment & Serialization]]
-- [[Manifest-Structure-and-ARA-Requirements|Manifests & ARA]]
+- [[Deployment-Manifest-Generation-and-Serialization|Deployment + Serialization]]
+- [[Manifest-Structure-and-ARA-Requirements|Manifests + ARA]]
 - [[Advanced-Tools]]
 - [[MCP-and-Skills]]
 
