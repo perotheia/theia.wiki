@@ -59,6 +59,7 @@ See **[[Tutorial]]** for the full clean-host walkthrough.
 | **[[Tutorial]]** | Primary getting-started: install from release debs + PyPI, scaffold a workspace, run the stack |
 | **[[Architecture]]** | The runtime, the supervisor, and the FC catalog |
 | **[[Deployment-Manifest-Generation-and-Serialization]]** | The `.art` → manifest → JSON pipeline and its commands |
+| **[[Cross-Compiling-for-Other-Boards]]** | Cross-compile the runtime `.deb` to aarch64 boards (rpi4, BeagleBone AI-64, …) |
 | **[[Manifest-Structure-and-ARA-Requirements]]** | Adaptive-AUTOSAR doctrine and how Theia realizes it |
 | **[[Configuration-and-Migration]]** | params (static RO JSON) vs config (etcd proto), and the config-schema migration tooling |
 | **[[Advanced-Tools]]** | `tdb`, `rtdb`, and the supervisor GUI |
