@@ -3,11 +3,11 @@
 - [[Home]]
 - [[Tutorial]]
 - [[Architecture]]
-- [[Deployment-Manifest-Generation-and-Serialization|Deployment + Serialization]]
-- [[Manifest-Structure-and-ARA-Requirements|Manifests + ARA]]
-- [[Configuration-and-Migration|Configuration + Migration]]
-- [[Advanced-Tools]]
-- [[MCP-and-Skills]]
+- [[Deployment + Serialization|Deployment-Manifest-Generation-and-Serialization]]
+- [[Manifests + ARA|Manifest-Structure-and-ARA-Requirements]]
+- [[Configuration + Migration|Configuration-and-Migration]]
+- [[Advanced Tools|Advanced-Tools]]
+- [[MCP + Skills|MCP-and-Skills]]
 
 ### Related wikis
 

@@ -104,5 +104,5 @@ wiki's testing pages.
 | `artheia gen-migration --from … --to …` | the per-node migration scaffolds |
 | `artheia gen-transform <transform.json>` | the dlopen'd migration plugin `.cc` |
 
-See also: [[Deployment-Manifest-Generation-and-Serialization|Deployment + Serialization]],
+See also: [[Deployment + Serialization|Deployment-Manifest-Generation-and-Serialization]],
 [[Architecture]].
