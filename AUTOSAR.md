@@ -71,9 +71,9 @@ needs an answer from one provider **calls**. A status *stream* is a cast; a
 *GetStatus* is a call — and they often coexist on one FC (e.g. `fw` provides both
 `FwStatusStream` (cast) and `FwCtlIf.GetFirewallStatus` (call)). The full
 producer→consumer table — wired vs. documented-gap vs. intentional-non-port (the
-hand-encoded firehose / gRPC edge / iceoryx bulk plane) — lives in
-`docs/autosar/communication-matrix.md`, derived from the prose and cross-checked
-against the actual `.art` port declarations.
+hand-encoded firehose / gRPC edge / iceoryx bulk plane) — is on the
+**[[Communication Matrix|AUTOSAR-Communication-Matrix]]** page, derived from the
+prose and cross-checked against the actual `.art` port declarations.
 
 ## How a Functional Cluster is realized
 

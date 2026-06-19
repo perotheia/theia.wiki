@@ -6,6 +6,7 @@
 - [[Deployment + Serialization|Deployment-Manifest-Generation-and-Serialization]]
 - [[Cross-Compiling for Other Boards|Cross-Compiling-for-Other-Boards]]
 - [[AUTOSAR]]
+- [[Communication Matrix|AUTOSAR-Communication-Matrix]]
 - [[Manifests + ARA|Manifest-Structure-and-ARA-Requirements]]
 - [[Configuration + Migration|Configuration-and-Migration]]
 - [[Advanced Tools|Advanced-Tools]]
