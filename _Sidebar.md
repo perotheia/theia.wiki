@@ -1,9 +1,23 @@
 ### Theia Wiki
 
 - [[Home]]
-- [[Tutorial]]
+
+**Tutorial**
+- [[Tutorial index|Tutorial]]
+  1. [[Install|Tutorial-1-Install]]
+  2. [[Workspace|Tutorial-2-Workspace]]
+  3. [[First app|Tutorial-3-First-App]]
+  4. [[Rig|Tutorial-4-Rig]]
+  5. [[Distribution|Tutorial-5-Distribution]]
+  6. [[Provision + Deploy|Tutorial-6-Provision-Deploy]]
+  7. [[RF test|Tutorial-7-RF-Test]]
+  8. [[Operator GUI|Tutorial-8-Operator-GUI]]
+  9. [[Advanced|Tutorial-9-Advanced]]
+
+**Reference**
 - [[Architecture]]
 - [[Deployment + Serialization|Deployment-Manifest-Generation-and-Serialization]]
+- [[Fleet Deploy (Colony + GS)|Fleet-Deployment-Colony]]
 - [[Cross-Compiling for Other Boards|Cross-Compiling-for-Other-Boards]]
 - [[AUTOSAR]]
 - [[Communication Matrix|AUTOSAR-Communication-Matrix]]
