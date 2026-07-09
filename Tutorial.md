@@ -16,7 +16,7 @@ the operator GUI. It is written for a developer who has never used Theia.
 6. [[6. Provision a board + deploy from the Ground Station|Tutorial-6-Provision-Deploy]]
 7. [[7. Robot Framework test|Tutorial-7-RF-Test]]
 8. [[8. Observe in the supervisor GUI|Tutorial-8-Operator-GUI]]
-9. [[9. Advanced deploy (with-services, multi-board)|Tutorial-9-Advanced]]
+9. [[9. Advanced deploy (with-services, multi-board, packages)|Tutorial-9-Advanced]]
 
 ---
 

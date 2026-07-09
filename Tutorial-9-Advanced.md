@@ -13,6 +13,8 @@ The earlier chapters deployed a single app onto a small rig. This chapter is the
   SWP, and the one-command way to cut each.
 - **9.9–9.11 Config migration** — the rules for changing an app's `.art` interface
   or its config without bricking a running board.
+- **9.14 Packages** — the reusable-unit layer: write a node + protocol + impl once,
+  publish it as its own repo, and `import`/link it into many workspaces.
 
 These three are one story: **as arity grows and versions churn, the framework needs
 a stable identity per board and a disciplined way to evolve the interface.** Read it
@@ -404,13 +406,148 @@ Two things to know:
 
 ---
 
+## 9.14 Packages — reusable units you import and link
+
+Every earlier chapter put your nodes in **one** workspace's `system/apps`. A
+**package** is the missing layer between the runtime and a workspace. The ROS
+analogue is `runtime / libraries / workspace`; Theia's is exactly that: **runtime →
+PACKAGES → workspace**. A package is a self-contained, independently-repo'd unit —
+**nodes + protocol + impl, built once as a linkable lib, with no executable of its
+own** — that any number of workspaces `import` and link. Write a SLAM estimator or a
+radio transport once; ship it as a repo; compose it into many apps.
+
+> **App vs package.** An *app* is a composition you deploy (`theia init`, Chapters
+> 2–3). A *package* is a library you publish and others consume (`theia init
+> --kind package`). A package owns nodes + a lib; it does **not** own a
+> `composition`/`cluster` — the consuming workspace does.
+
+### Scaffolding a package — `theia init --kind package`
+
+```sh
+mkdir v2v && cd v2v
+theia init --kind package --name v2v      # a PACKAGE repo (not a workspace)
+```
+
+This scaffolds **two `.art` packages in two dirs**, modelling the import/link
+relationship in one repo exactly as an external consumer would:
+
+```
+system/v2v/package.art          package system.v2v          — the node(s) + protocol + algo
+system/v2v_tester/component.art  package system.v2v_tester   — imports system.v2v, LINKS its lib
+system/system.art                package system              — aggregate parse entry
+src/{lib,impl}                   ← gen-app --kind package  (lib generated; impl WRITE-ONCE)
+proto/system/v2v/                ← the package's own self-contained proto
+```
+
+The whole toolchain then runs **unmodified**, split across the package and its
+tester (the loop from Chapters 2–3):
+
+```sh
+# 1. the PACKAGE (node + lib) — system/v2v source → src/{lib,impl}, //src/lib:v2v_lib:
+artheia gen-app --kind package system/v2v/package.art --out src --proto-out proto --ns ara::v2v
+# 2. the TESTER app — imports system.v2v, links //src/lib:v2v_lib (apps/ is gitignored):
+artheia gen-app --kind fc      system/v2v_tester/component.art --out apps --proto-out proto
+artheia gen-manifest system/v2v_tester/component.art manifest/apps/manifest.py
+theia manifest rig && theia install rig && theia start
+robot test/v2v.robot                 # a probe drives the node's ctl over TIPC
+```
+
+The conventions each fix a concrete resolver/label bug — don't "simplify" them away:
+
+- **Source (`system/`) vs codegen (`src/`) are separate.** Hand-edited `.art` lives
+  under `system/`; `gen-app --kind package --out src` writes `src/lib/` (regenerated
+  every run) and `src/impl/` (**write-once** — your handler bodies + state, yours to
+  own after first emit).
+- **The package and its tester are separate dirs.** The loader merges a
+  `package.art` + `component.art` pair in one dir as ONE package, so `system.v2v`
+  and `system.v2v_tester` cannot share a dir.
+- **Namespace `ara::<name>`** (`--ns`) — co-composed packages otherwise collide on
+  `Log.hh`.
+- **No framework symlinks.** A package `.art` never imports `system.supervisor` /
+  `system.platform`.
+- **The in-repo tester IS the consuming pattern** — it imports `system.v2v` and
+  links the prebuilt `//src/lib:v2v_lib`, proving the cross-package link in-repo.
+
+### Consuming a package — a bazel-module submodule
+
+A package is a **separate bazel module** — a consumer references it
+module-qualified (`@v2v//src/lib:v2v_lib`), exactly like the framework's own
+`@pero_theia`, so the package's internal `//src/...` labels resolve within *its*
+module. In your workspace:
+
+```sh
+# 1. add the package repo as a git submodule under packages/<name>
+git submodule add https://github.com/perotheia-packages/v2v.git packages/v2v
+
+# 2. wire it as a bazel module in MODULE.bazel:
+#      bazel_dep(name = "v2v", version = "0.1.0")
+#      local_path_override(module_name = "v2v", path = "packages/v2v")
+
+# 3. map the FQN to the submodule so artheia resolves the import:
+ln -s ../packages/v2v/system/v2v system/v2v            # → import system.v2v
+
+# 4. import + prototype it in your app composition (system/apps/component.art):
+#      import system.v2v.*
+#      composition MyApp   { prototype OsiV2v v2v }
+#      cluster Applications { composition MyApp app }
+
+# 5. generate the package's own lib inside the submodule (gitignored codegen),
+#    then build — your app LINKS the prebuilt lib, never regenerates the node:
+( cd packages/v2v && artheia gen-app --kind package system/v2v/package.art \
+    --out src --proto-out proto --ns ara::v2v )
+artheia gen-app --kind fc system/apps/component.art --out apps --proto-out proto
+bazel build //apps/MyApp/main:apps       # links @v2v//src/{lib,impl}
+```
+
+The generated app depends on `@v2v//src/lib:v2v_lib` + `@v2v//src/impl:v2v_impl` +
+`@v2v//proto/system/v2v:v2v_proto` (module-qualified, from the package's
+`MODULE.bazel` name); the imported node is **linked, never regenerated**.
+
+### Composing several packages — the integration workspace
+
+When packages depend on each other (a mesh transport `provides` the beacon stream
+v2v `requires`), the clean pattern is a dedicated **integration workspace** repo —
+the ROS `colcon` analogue — that submodules *all* the packages under `packages/`,
+imports them, and wires their ports in one composition:
+
+```
+import system.v2v.*
+import system.meshtastic.*
+composition MeshV2vApp {
+    prototype Meshtastic mesh
+    prototype OsiV2v     v2v
+    connect mesh.beacons_out to v2v.beacons_in    # transport → estimator
+}
+```
+
+`bazel build` links `@v2v//` + `@meshtastic//` — two prebuilt packages assembled
+into one deployable app, real beacons flowing transport → estimator over the
+connected ports. This is where the packages are built and tested **together** (a
+natural CI target), while each package repo stays lean.
+
+> **The published packages** live in the separate
+> **[perotheia-packages](https://github.com/perotheia-packages)** GitHub org — clone
+> them as worked examples: [v2v](https://github.com/perotheia-packages/v2v)
+> (relative-topology SLAM + cooperative-alert consensus) and
+> [meshtastic](https://github.com/perotheia-packages/meshtastic) (a swappable mesh
+> transport that feeds v2v), assembled in
+> [connectivity-ws](https://github.com/perotheia-packages/connectivity-ws) — the
+> **connectivity integration workspace**, which submodules the related connectivity
+> packages and composes them into deployable, port-connected apps (v2v + meshtastic
+> today; add more as the connectivity stack grows).
+
+---
+
 **You now have:** the higher-arity model (one master + N uniquely-named workers, the
 role-vs-name split, and the serialize-time invariants that keep identity clean); the
 semver rules for an app SWP (PATCH/MINOR are free swaps, MAJOR pins a runtime and
 ships a migration); the on-device config-migration contract (runs first, against
-the old release, idempotent, aborts on failure, app-plane only); and node
+the old release, idempotent, aborts on failure, app-plane only); node
 multiplicity (N clones of one node, each knowing its instance + owning its
-per-instance config, poked from the shell with `theia cast`/`call`).
+per-instance config, poked from the shell with `theia cast`/`call`); and
+**packages** — the runtime→packages→workspace layer: scaffold with `theia init
+--kind package`, consume as an `@<name>//` bazel-module submodule, and compose
+several into one app in an integration workspace.
 
 **Next:** you have finished the tutorial. Revisit
 [Chapter 5](05-distribution-s3.md) to bind a specific runtime + SWP version into a
