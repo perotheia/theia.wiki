@@ -15,6 +15,7 @@
   9. [[Advanced|Tutorial-9-Advanced]]
 
 **Reference**
+- [[Scaffold + Generate (cmd)|Scaffold-and-Generate-Reference]]
 - [[Architecture]]
 - [[Deployment + Serialization|Deployment-Manifest-Generation-and-Serialization]]
 - [[Fleet Deploy (Colony + GS)|Fleet-Deployment-Colony]]

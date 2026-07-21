@@ -21,7 +21,7 @@ Theia runs **two planes**, and rds is the second one:
 
 - `services/rds` is the `ara::rds` library; **RouDi** (the iceoryx daemon) runs as
   a supervised child (via the `.art` `node prebuilt` primitive for 3rd-party
-  binaries). `requires_rds` is a gen-app codegen flag.
+  binaries). `requires_rds` is a gen-fc codegen flag.
 - The control plane only ever casts a small **`RdsFrameReady`** ("frame N is in
   shared memory") notification over TIPC; the consumer pulls the frame from
   iceoryx by pointer — never over TIPC.

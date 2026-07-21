@@ -16,7 +16,7 @@ Four commands form the local inner loop:
 | command | what it does |
 |---|---|
 | `theia install <target>` | serialize the rig → per-machine JSON; bazel-build; stage `install/<machine>/` |
-| `theia start` | launch the staged supervisor (daemonized, pidfile) |
+| `theia start` | launch the staged supervisor (foreground by default; `-d` to background) |
 | `theia stop` | SIGTERM the supervisor → waits for clean shutdown |
 | `theia clean` | remove `install/` + `dist/manifest/`; `--bazel` also runs `bazel clean` |
 

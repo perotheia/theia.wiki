@@ -35,7 +35,7 @@ netgraph drifted from the wire, which is treated as a bug.
 Generated code (`lib/`, `main/`, `BUILD`) is never hand-edited; the app-owned,
 write-once files are `impl/<Node>_handlers.cc` (handler bodies) and
 `impl/<Node>_state.hh` (the node's state struct). To change generated output you
-change the `.art` and re-run `gen-app`.
+change the `.art` and re-run `gen-fc`.
 
 ## The supervisor
 

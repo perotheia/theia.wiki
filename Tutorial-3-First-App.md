@@ -118,11 +118,11 @@ consistent.
 
 ## 3.5 Generate the C++ skeleton
 
-`gen-app` projects your `.art` into a `lib/` + `main/` + `impl/` split under `apps/`,
+`gen-fc` projects your `.art` into a `lib/` + `main/` + `impl/` split under `apps/`,
 and the proto under `proto/`:
 
 ```sh
-artheia gen-app --kind fc system/apps/component.art \
+artheia gen-fc system/apps/component.art \
     --out apps --proto-out proto
 ```
 
@@ -147,23 +147,23 @@ proto/system/apps/             the generated .proto + nanopb .options
 The split is the whole point: **`lib/` and `main/` are a pure projection of the
 `.art`** — never edit them; to change them, change the `.art` and regenerate. The
 **only files you hand-edit** are `impl/<Node>_handlers.cc` and
-`impl/<Node>_state.hh`. gen-app writes those once and refuses to clobber them
+`impl/<Node>_state.hh`. gen-fc writes those once and refuses to clobber them
 (`--force` overrides, and clobbers both).
 
 ## 3.6 Fill in the handlers
 
-**Edit the generated files in place — do NOT replace them.** `gen-app` wrote a
+**Edit the generated files in place — do NOT replace them.** `gen-fc` wrote a
 complete, compiling skeleton with *every* method the node's shape requires; you fill
 the two bodies that carry your logic and leave the rest as generated. Replacing the
 file with just the handlers you care about drops the others and the **link fails**
 (`undefined symbol: on_config_update` / `handle_info`).
 
-For `CounterNode`, gen-app emits **five** methods (because it has a `config` block and
+For `CounterNode`, gen-fc emits **five** methods (because it has a `config` block and
 the standard mailbox): `init`, `handle_info(const char*)`, `on_config_update(...)`,
 `handle_cast(const Inc&)`, `handle_call(const Get&)`. Leave `init`, `handle_info`, and
 `on_config_update` as their generated no-ops; fill only the two below.
 
-First the state — `impl/CounterNode_state.hh`. gen-app already wrote the struct
+First the state — `impl/CounterNode_state.hh`. gen-fc already wrote the struct
 inside `namespace system_apps`; just **add the field** (don't replace the file —
 keep the namespace and the generated includes):
 
@@ -204,7 +204,7 @@ The handlers run *serially* on the node's own thread, so the state needs no lock
 > `post_info()`/`send_after()` tick path; `on_config_update(...)` fires when
 > `services/per` casts a config change for the node's etcd-backed `CounterConfig`. A
 > passive node leaves both as no-ops — but they must be *defined* (the `GenServer`
-> base references them), which is why gen-app emits them and you keep them.
+> base references them), which is why gen-fc emits them and you keep them.
 
 ## 3.7 Build it
 
@@ -222,7 +222,7 @@ Chapter 2 — but a *real* deployment needs a rig that places your cluster onto
 machines. That's the next chapter.
 ```
 > **Regen discipline.** Generated files carry an `AUTO-GENERATED … DO NOT EDIT`
-> banner. If you change the `.art`, re-run the same `gen-app` command — your
+> banner. If you change the `.art`, re-run the same `gen-fc` command — your
 > `impl/` handlers are preserved, `lib/`/`main/` are refreshed. There's a
 > regen-stability test that enforces this; never hand-edit generated output.
 ```

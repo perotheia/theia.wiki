@@ -435,7 +435,7 @@ relationship in one repo exactly as an external consumer would:
 system/v2v/package.art          package system.v2v          — the node(s) + protocol + algo
 system/v2v_tester/component.art  package system.v2v_tester   — imports system.v2v, LINKS its lib
 system/system.art                package system              — aggregate parse entry
-src/{lib,impl}                   ← gen-app --kind package  (lib generated; impl WRITE-ONCE)
+src/{lib,impl}                   ← gen-fc-lib  (lib generated; impl WRITE-ONCE)
 proto/system/v2v/                ← the package's own self-contained proto
 ```
 
@@ -444,9 +444,9 @@ tester (the loop from Chapters 2–3):
 
 ```sh
 # 1. the PACKAGE (node + lib) — system/v2v source → src/{lib,impl}, //src/lib:v2v_lib:
-artheia gen-app --kind package system/v2v/package.art --out src --proto-out proto --ns ara::v2v
+artheia gen-fc-lib system/v2v/package.art --out src --proto-out proto --ns ara::v2v
 # 2. the TESTER app — imports system.v2v, links //src/lib:v2v_lib (apps/ is gitignored):
-artheia gen-app --kind fc      system/v2v_tester/component.art --out apps --proto-out proto
+artheia gen-fc      system/v2v_tester/component.art --out apps --proto-out proto
 artheia gen-manifest system/v2v_tester/component.art manifest/apps/manifest.py
 theia manifest rig && theia install rig && theia start
 robot test/v2v.robot                 # a probe drives the node's ctl over TIPC
@@ -455,7 +455,7 @@ robot test/v2v.robot                 # a probe drives the node's ctl over TIPC
 The conventions each fix a concrete resolver/label bug — don't "simplify" them away:
 
 - **Source (`system/`) vs codegen (`src/`) are separate.** Hand-edited `.art` lives
-  under `system/`; `gen-app --kind package --out src` writes `src/lib/` (regenerated
+  under `system/`; `gen-fc-lib --out src` writes `src/lib/` (regenerated
   every run) and `src/impl/` (**write-once** — your handler bodies + state, yours to
   own after first emit).
 - **The package and its tester are separate dirs.** The loader merges a
@@ -493,9 +493,9 @@ ln -s ../packages/v2v/system/v2v system/v2v            # → import system.v2v
 
 # 5. generate the package's own lib inside the submodule (gitignored codegen),
 #    then build — your app LINKS the prebuilt lib, never regenerates the node:
-( cd packages/v2v && artheia gen-app --kind package system/v2v/package.art \
+( cd packages/v2v && artheia gen-fc-lib system/v2v/package.art \
     --out src --proto-out proto --ns ara::v2v )
-artheia gen-app --kind fc system/apps/component.art --out apps --proto-out proto
+artheia gen-fc system/apps/component.art --out apps --proto-out proto
 bazel build //apps/MyApp/main:apps       # links @v2v//src/{lib,impl}
 ```
 

@@ -41,8 +41,8 @@ my_ws/
     platform/runtime              ─┐
     supervisor                     ├─ relative SYMLINKS into $THEIA_ROOT (not copied)
     services (if --with-services) ─┘
-  apps/                      home for the generated C++ (gen-app --out apps)
-  proto/                     home for the generated proto (gen-app --proto-out proto)
+  apps/                      home for the generated C++ (gen-fc --out apps)
+  proto/                     home for the generated proto (gen-fc --proto-out proto)
   manifest/
     bootstrap/rig.py         a one-machine smoke-test rig
   MODULE.bazel               a stripped Theia bazel module (binds @pero_theia)
@@ -96,8 +96,10 @@ tdb apps          # the supervised process tree
 tdb ps            # the flat Linux-ps view (PID/TID/name)
 ```
 
-Stop it with `Ctrl-C` in the `theia start` terminal (a single batch shutdown of all
-workers).
+`theia start` runs in the **foreground** by default — its output streams to this
+terminal and it blocks until you stop it. Stop it with `Ctrl-C` (a single batch
+shutdown of all workers). To run it in the **background** instead (so the shell
+returns), pass `-d` / `--detach` and bring it down later with `theia stop`.
 
 > If `theia start` complains that `per` can't find `libetcd-cpp-api.so`, your
 > `setup.sh` wasn't sourced — it exports the `LD_LIBRARY_PATH` that points at the

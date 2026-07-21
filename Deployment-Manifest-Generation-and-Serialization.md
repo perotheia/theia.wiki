@@ -109,7 +109,7 @@ plus the ones you will meet:
 | `gen-netgraph` | nodes + compositions → JSON netgraph (symbolic port → TIPC LUT) |
 | `gen-proto` | `.proto` emission from `.art` (one file per message) |
 | `gen-manifest` | system `.art` → the FC manifest **Python** module (`services/manifest/service.py`) |
-| `gen-app` | the C++ app scaffold (lib + main + impl) — the single C++-from-`.art` path |
+| `gen-fc` | the C++ app scaffold (lib + main + impl) — the single C++-from-`.art` path |
 | `gen-rig` | bootstrap a vendor `rig.py` from a top-level `.art` |
 | `audit-manifest` | `.art` ↔ `rig.py` drift check |
 | `rig-deps` | the JSON the Bazel rig extension consumes |

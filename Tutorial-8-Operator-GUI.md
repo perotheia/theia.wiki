@@ -121,7 +121,7 @@ observed it live.
   higher-arity fleets (one master + N workers, the role-vs-name identity split),
   semantic versioning of an app SWP, and config migrations.
 - **Deeper `.art`** — `references/art-lang-grammar.md` (the full grammar),
-  `references/artheia-gen-app.md` (the codegen split).
+  `references/artheia-gen-fc.md` (the codegen split).
 - **The deployment internals** — `references/deployment.md`,
   `references/provision-orchestrate.md`.
 - **Config evolution** — `references/migration.md` (per-node `config <Msg>`
