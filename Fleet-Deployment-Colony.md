@@ -147,3 +147,7 @@ failure == 0`.
 `theia-etcd` sidecar (`theia rig up`) as `network_mode: host` SSH rigs
 (:2201 / :2202 / :2203), which colony provisions over SSH — the local mirror of a
 real fleet. Drive the whole flow against it, exactly as the [[Tutorial]] does.
+
+## Fleet VPN
+
+Rigs reached only over the tunnel join a separate fleet tailnet with a pre-authorised, tagged key (`tag:fleet-rig`; the ground station is `tag:fleet-gs`). The key lands in the bundle's `certs/vpn.authkey`, and colony's `install-tailscale.yml` joins the rig (apt rigs via Tailscale's script, Arago/Yocto rigs via its pinned static build). See [Fleet VPN on the colony wiki](https://github.com/perotheia/colony/wiki/Fleet-VPN).
