@@ -51,7 +51,9 @@ process).
 - **Control surface**: exposed as a `gen_server` node on the standard Theia
   transport (nanopb). Each operation is its own typed call, with no common request
   envelope. Operations include `StartChild`, `RestartChild`, `TerminateChild`,
-  `DeleteChild`, `ConfigureTrace`, and `ConfigureLogLevel`.
+  `DeleteChild`, `ConfigureTrace`, and `ConfigureLogLevel`. The supervisor starts
+  only what the board's own files declare: `StartChild` takes a child's name and
+  refuses one that is not declared; no command is taken from a message.
 - **Heartbeat watchdog**: each reporting node beats the supervisor; a missed
   beat marks the child degraded / for restart.
 
