@@ -7,11 +7,11 @@
 Your app is deployed and running. This chapter is about **observing and operating**
 it live. Theia gives you three lenses, from CLI to GUI to the fleet web UI.
 
-## 9.1 `tdb` — the debug bridge (CLI)
+## 8.1 `tdb` — the debug bridge (CLI)
 
 `tdb` (Theia Debug Bridge) is a Python CLI that speaks to the supervisor's control
 surface and the trace hub. It's the fastest way to look at a live system. Run it from
-a host that can reach the board's that shares its TIPC namespace.
+a host that shares the board's TIPC namespace.
 
 ```sh
 tdb apps          # the SUPERVISOR TREE: supervisor → services → your app FCs
@@ -38,13 +38,13 @@ This is how you watch your `CounterNode.handle_cast` `tick`s or a `GenStateM`
 transition in real time, decoded into readable rows (the framework + your workspace
 trace decoders are loaded automatically).
 
-## 9.2 `rtdb` — the remote debug bridge
+## 8.2 `rtdb` — the remote debug bridge
 
 `rtdb` is `tdb` over the `com` gRPC bridge to a *remote* board — same verbs
 (`apps`/`ps`/`tracecat`/`logcat`), but pointed at a board across the network rather
 than the local TIPC namespace. Use it to inspect a deployed board from your laptop.
 
-## 9.3 The supervisor-GUI (desktop)
+## 8.3 The supervisor-GUI (desktop)
 
 `supervisor-gui` (in the `theia-tools` package, Ubuntu 24.04) is a wx desktop GUI
 that wraps the same gRPC control surface in panels — a left-hand rail lists the
@@ -54,11 +54,16 @@ connected machines; the tabs on the right are the views:
   runtime/base `release_version`, the app version and campaign UCM records in per),
   plus System & Architecture, Resources, Supervisor Statistics, and GPU/accelerators
   (the `tdb info` surface, live).
-- **Applications** — the supervised tree (the `tdb apps` view), with live state.
+- **Load Charts** — per machine, a rolling window of CPU and memory use, one line per
+  FC.
+- **Applications** — the supervised tree (the `tdb apps` view), with live state. The
+  control actions are on its right-click menu: restart a supervisor's subtree, kill
+  (restart) a process, set a node's log level, configure a node's trace kinds.
 - **Processes** — the flat worker list (the `tdb ps` view) with CPU/mem/threads.
-- **Trace** — the live trace firehose, decoded, with per-node enable toggles.
-- **Control** — the supervisor's control actions: `RestartChild`,
-  `TerminateChild`/`StartChild`, `ConfigureTrace`, `ConfigureLogLevel`.
+- **Table Viewer** — `per`'s config store, read-only.
+- **Trace** — the live trace firehose, decoded.
+- **Diagnostic** — a rig health card, a UDS request form, and the log firehose
+  (`logcat`).
 
 It's the single-board operator console: watch your FCs, flip trace on for one node,
 restart a misbehaving child — all without a shell.
@@ -77,10 +82,10 @@ machine, restarts):
 
 ![supervisor-GUI Processes panel](img/ch08-gui-processes.png)
 
-## 9.4 The Ground Station (fleet web UI)
+## 8.4 The Ground Station (fleet web UI)
 
 For the **fleet**, the Ground Station is the web operator surface you've already used
-in Chapters 6–7. Its views:
+in Chapter 6. Its views:
 
 - **Fleet** — every board (accepted / pending / preauthorized), its name, device-type,
   base runtime, installed app, and health. Enrol/Connect/Preauthorize live here.
@@ -98,7 +103,7 @@ The Ground Station stays **stateless**: everything it shows is read live from Me
 colony, and the S3 planes. It's the one surface that unifies the two deploy
 authorities (base via colony, app via Mender) behind one operator workflow.
 
-## 9.5 Putting it together — the operator's day
+## 8.5 Putting it together — the operator's day
 
 ```
 Ground Station Fleet      → enrol + accept a board
@@ -126,8 +131,9 @@ observed it live.
   `references/provision-orchestrate.md`.
 - **Config evolution** — `references/migration.md` (per-node `config <Msg>`
   migrations, `transform.json`).
-- **The dogfood reference** — the in-repo `demo/` workspace exercises this whole
-  flow; read its `system/apps/`, `manifest/`, and `tests/` for fuller examples.
+- **The dogfood reference** — the Theia repository's `ci/` harness runs this whole
+  flow on every push; read `ci/demo/system-apps/` (the four-process counter) and
+  `ci/test/` (its Robot suites) for fuller examples.
 
 ---
 

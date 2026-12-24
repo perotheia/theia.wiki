@@ -10,8 +10,8 @@ that holds an integer, accepts an `Inc` (increment, fire-and-forget) and answers
 `Get` (read, request/reply). It's the smallest thing that exercises both message
 shapes.
 
-> Worked reference: the in-repo `demo/system/apps/` is exactly this, scaled up to
-> four processes. Peek there whenever you want a fuller example.
+> Worked reference: `ci/demo/system-apps/` in the Theia repository is this same
+> counter, scaled up to four processes. Peek there whenever you want a fuller example.
 
 ## 3.1 The shape of an app in `.art`
 
@@ -28,7 +28,8 @@ package**.
 
 ## 3.2 Author `package.art`
 
-Open `system/apps/package.art` (created empty by `theia init`) and write:
+Open `system/apps/package.art` (`theia init` wrote a placeholder node there) and
+replace its content with:
 
 ```art
 package system.apps
@@ -75,14 +76,17 @@ A few rules worth internalizing:
   this (`artheia check-addresses`) before it will build a manifest — a duplicate
   address is a silent runtime mis-wire, so it's caught early.
 - **`atomic`** picks the `GenServer` base (sync-first mailbox: `handle_call` /
-  `handle_cast` / `handle_info`). Other node kinds: `runnable` (a free worker thread:
-  `do_start`/`do_loop`/`do_stop`) and `statem` (a `GenStateM` finite state machine).
+  `handle_cast` / `handle_info`). An `atomic` node that carries a `statem { … }` block
+  is a `GenStateM` finite state machine instead. The other node kinds are `runnable`
+  (a free worker thread: `do_start`/`do_loop`/`do_stop`) and `prebuilt` (a
+  third-party binary, run and supervised like any worker).
 - A field's `= value` is a **declared default** — it is *not* part of the wire shape;
   it seeds first-boot config and feeds schema migrations.
 
 ## 3.3 Author `component.art`
 
-Open `system/apps/component.art` and assemble the node into a process + a cluster:
+Open `system/apps/component.art` and replace the placeholder with your node,
+assembled into a process + a cluster:
 
 ```art
 package system.apps
@@ -92,9 +96,10 @@ composition CounterProc {
     prototype CounterNode counter   on process P1
 }
 
-// A cluster = the packaging unit — this is your Software Package. Its name is
-// the SWP name that ships to the fleet.
-cluster Counter {
+// A cluster = the packaging unit — this is your Software Package. Keep the
+// scaffold's cluster name, `Applications`. The SWP that ships to the fleet is
+// named after the package (`system.apps` → `apps`).
+cluster Applications {
     composition CounterProc p1
 }
 ```
@@ -208,7 +213,11 @@ The handlers run *serially* on the node's own thread, so the state needs no lock
 
 ## 3.7 Build it
 
+If you ran the smoke test of Chapter 2, `apps/Apps/` still holds the code generated
+for the placeholder node, which is no longer in your `.art`. Delete that folder first:
+
 ```sh
+rm -rf apps/Apps
 bazel build //apps/...
 ```
 
@@ -218,8 +227,15 @@ framework) automatically. A clean build means your FC is ready to run.
 ## 3.8 Run it locally (optional)
 
 You can already smoke-test it on your own machine via the one-machine rig from
-Chapter 2 (`theia manifest apps && theia install apps && theia start`) — but a *real* deployment needs a rig that places your cluster onto
-machines. That's the next chapter.
+Chapter 2. Regenerate the app manifest first, since the cluster's processes changed:
+
+```sh
+artheia gen-manifest system/apps/component.art manifest/apps/manifest.py
+theia manifest apps && theia install apps && theia start
+```
+
+A *real* deployment needs a rig that places your cluster onto machines. That's the
+next chapter.
 ```
 > **Regen discipline.** Generated files carry an `AUTO-GENERATED … DO NOT EDIT`
 > banner. If you change the `.art`, re-run the same `gen-fc` command — your

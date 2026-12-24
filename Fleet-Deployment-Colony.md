@@ -3,7 +3,7 @@
 How a Theia cluster is deployed and operated in the field: **colony** provisions
 and orchestrates boards over SSH from an S3 runtime plane, and the **Ground
 Station (GS)** drives it from a web UI. This is the production analogue of the
-local `theia manifest → dist → orchestrate` loop — see
+local `theia manifest → install → start` loop — see
 [[Deployment-Manifest-Generation-and-Serialization]] for that.
 
 The [[Tutorial]] walks the whole flow hands-on in
@@ -118,7 +118,7 @@ failure == 0`.
 
 ```jsonc
 // provision central as the master role
-{"rig":"central","kind":"provision","host":"10.0.0.23:2201",
+{"rig":"central","kind":"provision","host":"<rig-address>:2201",
  "extra":{"role":"master","machine_instance":"0",
           "runtime_version":"0.3.0-amd64","etcd_external":"true"}}
 ```

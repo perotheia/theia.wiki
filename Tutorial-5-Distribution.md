@@ -25,7 +25,7 @@ inverses. Run them from your workspace root.
 
 ```sh
 theia install single          # build + stage install/central/
-theia start                   # supervisor up, log → install/central/supervisor.log
+theia start -d                # supervisor up in the background, log → install/central/supervisor.log
 # … work, probe, restart …
 theia stop                    # graceful shutdown
 theia clean                   # wipe install/ + dist/manifest/
@@ -86,10 +86,12 @@ install/central/
 
 ## 5.3 What `theia start` does
 
-`theia start` launches the staged supervisor as a background process:
+`theia start` runs the staged supervisor in the foreground: its output streams to
+your terminal and `Ctrl-C` stops the whole stack. With `-d` it runs in the background
+and writes to a log file instead:
 
 ```sh
-theia start                   # → "supervisor up (pid …) — log: install/central/supervisor.log"
+theia start -d                # → "supervisor up (pid …) — log: …/install/central/supervisor.log"
 ```
 
 The supervisor:
@@ -99,7 +101,7 @@ The supervisor:
    finds `config/<fc>.json`,
 3. writes a pidfile at `install/central/supervisor.pid`.
 
-Check the log and the process tree:
+Check the log (background mode only) and the process tree:
 
 ```sh
 tail -f install/central/supervisor.log
@@ -119,10 +121,11 @@ runtime config singleton. They come from `params {}` blocks in your `.art`:
 { "nodes": {}, "package": "system.apps" }
 ```
 
-For the tsync service, whose nodes have GPS/PTP knobs:
+For the tsync service, whose nodes have PTP knobs:
 ```jsonc
 // config/tsync.json
-{ "nodes": { "tsync_ctl": { "gps_baud": 460800, "poll_ms": 100, … }, … } }
+{ "nodes": { "tsync_ctl": { "poll_ms": 100 },
+             "ptp4l": { "enabled": true, "args": "-i ptpIf0 -s -m -q" }, … } }
 ```
 
 **Config defaults** (`config-defaults.json`) — the first-boot etcd seed for
@@ -134,13 +137,13 @@ For the tsync service, whose nodes have GPS/PTP knobs:
 { "configs": { "counter": { "digest": "cfg_…", "values": { "step": 1, "label": "counter" } } } }
 ```
 
-After seeding, `per` stores these in etcd. You can inspect or change them live via
-`tdb set-config` without restarting.
+After seeding, `per` stores these in etcd. A later change reaches the node as a
+`ConfigUpdated` cast (the `on_config_update` handler of Chapter 3), without a restart.
 
 > **Per-machine overrides.** For a split rig where the same FC runs on both machines
-> with different knobs (e.g. `tsync` as GPS-master on central, GPS-slave on compute),
-> place a hand-edited JSON in `deploy/config/<machine>/<fc>.json`. `serialize-manifest`
-> deep-merges it on top of the `.art` defaults at manifest time — no code changes
+> with different knobs (e.g. `tsync` as PTP grandmaster on central, slave on compute),
+> place a hand-edited JSON in `deploy/config/<machine>/<fc>.json`. `theia manifest`
+> and `theia install` deep-merge it on top of the `.art` defaults — no code changes
 > needed.
 
 ## 5.5 The deploy chain (`manifest` → `dist` → `release*`) and two deploy paths
@@ -167,7 +170,7 @@ arch/os in a single call. (This *is* the build that the old build-only misnomer
 
 **Two deploy paths, still independent:**
 
-- **Ansible path** (app `.deb` → `theia orchestrate` in the `colony` repo): the
+- **Ansible path** (app `.deb` → `colony orchestrate`, in the `colony` repo): the
   self-contained per-machine `.deb` from `theia dist <app-target>`, SSH-copied and
   `dpkg -i`'d. Direct provisioning of known boards — no S3 needed.
 - **Mender/OTA path** (`theia release-swp` → S3 → Mender): a `.mender` overlay of
@@ -187,7 +190,7 @@ associates it with the runtime Deb set:
 
 ```sh
 # from the theia framework checkout:
-theia manifest services              # the role-based runtime manifest (central/zonal)
+theia manifest services              # the role-based runtime manifest (master/zonal)
 theia dist services --arch host      # → dist/debian/theia-{runtime,services}_*amd64.deb
 # or:  theia dist services --arch rpi4    # bookworm-arm64
 # or:  theia dist services --arch jetson  # focal-arm64
@@ -237,7 +240,7 @@ The `.deb` is staged next to the machine's manifest JSON — exactly where
 
 ```sh
 # then deploy to a known board (from the `colony` repo — the deploy adapter):
-colony orchestrate             # Ansible: copies + dpkg -i, sets up systemd unit
+colony orchestrate <rig>       # Ansible: copies + dpkg -i, sets up systemd unit
 ```
 
 > Provision/orchestrate moved to the **`colony`** repo (the deploy adapter). `theia`
@@ -267,10 +270,10 @@ theia release-swp apps --swp-version 1.0 \   # build + publish to S3
 
 | flag | meaning |
 |---|---|
-| `apps` | the `apps/<app>` package (your cluster's home in `//apps/apps/`) |
+| `apps` | the application name: the last segment of your `.art` package (`system.apps`), as `theia manifest` wrote it into `application.json` |
 | `--swp-version` | your app semver — the install dir + artifact name |
 | `--fleet` | the Mender device-type / hardware-capability class (S3 key) |
-| `--arch` | board target `host`/`rpi4`/`jetson` — picks abi; default `host` |
+| `--arch` | board target (`host`, `noble`, `jammy`, `rpi4`, `jetson`, `orin`, `ai64`) — picks abi; default `host` |
 | `--s3` | MinIO/S3 endpoint; omit to build the `.mender` locally only |
 
 The artifact is named `<rig>-<ver>-<abi>.mender` (rig name from `machines.json`,

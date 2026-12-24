@@ -20,34 +20,36 @@ The Ground Station fans out to two authorities behind one surface:
 
 ## 6.1 Bring up the local rig (`theia rig up`)
 
-The tutorial's "boards" are two Docker containers that behave **as bare rigs**: colony
+The tutorial's "boards" are three Docker containers that behave **as bare rigs**: colony
 SSHes into them and provisions them exactly as it would a real rpi4/jetson — but
 all-amd64, so no cross-build and no hardware. Bring them up from the framework
 checkout:
 
 ```sh
-theia rig up          # docker compose up -d: theia-central + theia-compute
+theia rig up          # docker compose up -d: theia-central + theia-compute + theia-frontal (+ theia-etcd)
 theia rig down        # tear the rig down when you're finished
 ```
 
-`theia rig up` starts two containers:
+`theia rig up` starts three rig containers and the cluster's etcd (`theia-etcd`):
 
 | container | sshd port | role |
 |---|---|---|
-| `theia-central` | `2201` | the coordinator board (etcd + the singletons + mender-gateway) |
+| `theia-central` | `2201` | the coordinator board (the singletons + mender-gateway; it uses the `theia-etcd` container's etcd) |
 | `theia-compute` | `2202` | a zone worker board (ucm + shwa) |
+| `theia-frontal` | `2203` | a third bare rig (a rig's role is assigned when it is provisioned); this chapter does not use it |
 
-Both run `network_mode: host`, so they share the host network **and** the host TIPC
+All run `network_mode: host`, so they share the host network **and** the host TIPC
 namespace (one nametable; `central`=instance 0, `compute`=instance 1). Because they
 share the host port space their sshd ports must differ — a real rig owns `:22`, but
-two rigs on one host net can't. colony already has its provisioning public key in each
+several rigs on one host net can't. colony already has its provisioning public key in each
 rig's `authorized_keys` (baked into the rig image), which is how it SSHes in.
 
 > **The docker rig is a dev convenience, not part of the distribution.** Theia's
 > release artifacts (the runtime `.deb`s + the SWP `.mender`, in S3) contain **no
 > docker image** — a real deployment provisions bare boards over SSH. The
 > `theia-rig` container image is built from this repo's `deploy/` tree (`theia rig
-> up` runs `docker compose build`); a power user who wants a container test-bench
+> up` runs `docker compose up -d`, which builds the image if it is missing); a power
+> user who wants a container test-bench
 > builds their own from source the same way. Everything colony delivers to a rig
 > (the runtime, the config, the Mender update-modules, the on-device launcher) is
 > pulled **from S3** and is identical for a container and a physical board — so
@@ -242,7 +244,7 @@ tdb apps                            # your app's nodes now in the supervised tre
 
 Because Distributions are versioned and the overlay is idempotent, iterating is clean:
 
-- **New SWP version** — push `apps-2.0`, make a new Distribution, deploy it: the module
+- **New SWP version** — push `single-2.0`, make a new Distribution, deploy it: the module
   replaces the same app's binaries + nodes. Rollback restores the prior install.
 - **Add a role** — deploy a `split` (arity-2) Distribution: `central` is re-overlaid
   and `compute` gets its `{ucm, shwa}` slice, each from its own per-role fan-out — one

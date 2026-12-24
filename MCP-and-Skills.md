@@ -1,7 +1,7 @@
 # MCP and Skills
 
 Theia ships **MCP servers** (so an agent like Claude Code can drive the artheia
-generators and the rf-theia test harness as tools) and **Claude Code skills**
+generators, the `theia` dev loop and the rf-theia test harness as tools) and **Claude Code skills**
 (orientation + workflow knowledge linked into a session). This page covers how
 they are wired and what each provides.
 
@@ -15,16 +15,17 @@ discovers automatically. Theia's looks like:
   "mcpServers": {
     "artheia":      { "command": "artheia/run_mcp.sh",  "args": [], "type": "stdio" },
     "rf-theia":     { "command": "rf-theia/run_mcp.sh", "args": [], "type": "stdio" },
+    "theia":        { "command": "tools/run_mcp.sh",    "args": [], "type": "stdio" },
     "work-with-me": { "command": ".venv/bin/python",
-                      "args": [".claude/plugins/work-with-me/server.py"], "type": "stdio" }
+                      "args": ["contrib/skills/work-with-me/server.py"], "type": "stdio" }
   }
 }
 ```
 
 Each launcher is **workspace-relative** and runs from the single workspace
-`.venv` (no per-server venv). Both `run_mcp.sh` scripts fail loudly if
-`.venv/bin/python` is missing, telling you to create the venv and editable-
-install the package.
+`.venv` (no per-server venv). The `run_mcp.sh` scripts fail loudly if
+`.venv/bin/python` is missing, telling you to create the venv and install what
+the server needs.
 
 ## artheia MCP — the generators as tools
 
@@ -43,7 +44,8 @@ Tools exposed (`artheia/artheia/adapters/mcp_server.py`):
 | `describe` | show a command's help/usage |
 | `parse` | full-tree resolve / validation of a `.art` file |
 | `check_addresses` | system-wide TIPC address-uniqueness gate |
-| `gen_app` | generate the C++ FC scaffold (lib + main + impl) |
+| `gen_fc` | generate the C++ FC / composition app (lib + main + impl) |
+| `gen_fc_lib` | the no-main node library (optionally with a vendored runtime) |
 | `gen_manifest` | `.art` → the Python manifest module |
 | `gen_proto` | `.proto` emission from `.art` |
 | `gen_schema` | config schema (digest → type → shape) |
@@ -52,6 +54,22 @@ Tools exposed (`artheia/artheia/adapters/mcp_server.py`):
 
 These map onto the same verbs documented in
 **[[Deployment-Manifest-Generation-and-Serialization]]**.
+
+## theia MCP — the dev loop, live inspection, fleet deploy
+
+`tools/run_mcp.sh` execs `tools/theia_mcp.py`. It covers the middle of the flow,
+between the generators (artheia) and the tests (rf-theia):
+
+| tools | what they do |
+| --- | --- |
+| `theia_init`, `theia_manifest`, `theia_install`, `theia_start`, `theia_stop` | the local dev loop (`theia_start` always backgrounds the supervisor) |
+| `theia_cast`, `theia_call` | send a message to, or call an operation on, a live node |
+| `tdb_apps`, `tdb_ps`, `tdb_trace` | inspect the local stack |
+| `rtdb_machines`, `rtdb_ps` | inspect remote boards through `com` |
+| `colony_rigs`, `colony_deploy`, `colony_deployment_status`, `colony_deployment_log` | fleet deploy through the colony web API (`COLONY_API_URL`; `COLONY_API_KEY` if the server enforces one) |
+
+The release verbs (`release`, `release-swp`) are deliberately not exposed: an
+agent proposes a release, a human runs it.
 
 ## rf-theia MCP — run scenarios and keywords
 
@@ -83,28 +101,21 @@ hand-edited."
 
 Skills are versioned knowledge linked into a session. They are tracked in the
 repo under `contrib/skills/` and linked into the local (gitignored)
-`.claude/skills/` so Claude Code discovers them. First-time setup links each
-tracked skill:
-
-```sh
-mkdir -p .claude/skills
-for d in contrib/skills/*/; do
-    name=$(basename "$d")
-    ln -sfn "../../contrib/skills/$name" ".claude/skills/$name"
-done
-```
+`.claude/skills/` so Claude Code discovers them. The first-time setup (one loop
+that links each tracked skill) is in the repository's
+[`contrib/skills/README.md`](https://github.com/perotheia/theia/blob/main/contrib/skills/README.md).
 
 The skills:
 
 | Skill | What it's for |
 | --- | --- |
 | **theia** (`contrib/skills/theia/`) | the orientation refresher — the `.art` DSL, the FCs, the runtime, the supervisor, and the `.art` → manifest → build → deploy pipeline. Start here; load a `references/` page for a specific task. |
-| **tasks / task-kanban** (`contrib/skills/tasks/`) | the folder-based kanban workflow under `docs/tasks/{BACKLOG,TODO,PROGRESS,DONE}`. Tasks only ever move **forward**; they are never deleted or closed. Governs all task-file lifecycle operations. |
-| **work-with-me** (`contrib/skills/work-with-me/`) | an MCP plugin that watches the **human's** file changes (an inotify watcher, `.gitignore`-aware, attributing edits to you vs. the agent) and correlates them with your shell history, so you can ask the agent to review your manual edits mid-session. |
+| **tasks / task-kanban** (`contrib/skills/tasks/`) | a task-note kanban workflow (BACKLOG, TODO, PROGRESS, DONE). The board it works on is not part of the Theia repository. |
+| **work-with-me** (`contrib/skills/work-with-me/`) | not a skill (it needs no link): an MCP plugin that watches the **human's** file changes (an inotify watcher, `.gitignore`-aware, attributing edits to you vs. the agent) and correlates them with your shell history, so you can ask the agent to review your manual edits mid-session. |
 
 ### work-with-me verbs
 
-`work-with-me` is the third MCP server in `.mcp.json`. It is **off by default**
+`work-with-me` is the fourth MCP server in `.mcp.json`. It is **off by default**
 (non-intrusive for teammates sharing the config). Typical loop:
 `watch me` → work → `check me` → repeat.
 
@@ -124,10 +135,11 @@ edits so `check me` reviews only **your** manual changes.
 
 ## Putting it together
 
-In a consuming workspace you wire `.mcp.json` once (pointing at the two
-`run_mcp.sh` launchers + the work-with-me server), create the workspace `.venv`,
-editable-install artheia and rf-theia, and link the skills into `.claude/skills/`.
-From there an agent can validate and regenerate `.art` (artheia MCP), run the
-test scenarios (rf-theia MCP), and stay oriented (the theia skill) — the same
+In a consuming workspace `theia init` writes `.mcp.json` for you, with the same
+four servers, started with the framework checkout's `.venv` when it has one and
+with the workspace's own `.venv` otherwise. Link the skills into `.claude/skills/` if you want them.
+From there an agent can validate and regenerate `.art` (artheia MCP), run the dev
+loop (theia MCP) and the test scenarios (rf-theia MCP), and stay oriented (the
+theia skill) — the same
 pipeline a human drives via the `artheia` / `theia` / `tdb` CLIs covered in
 **[[Tutorial]]** and **[[Advanced-Tools]]**.

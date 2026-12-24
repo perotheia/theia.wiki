@@ -43,7 +43,7 @@ and **seven carry deliberate Theia adaptations** (linked below).
 | **Storage** | **[[per\|AUTOSAR-per]]** | etcd-backed config gatekeeper |
 | **Safety** | phm | health → mode escalation (FgGate) |
 | **Security** | crypto, idsm, fw | OpenSSL provider, eBPF IDS, nftables firewall |
-| **Diagnostic** | diag (dm) | placeholder |
+| **Diagnostic** | diag (dm) | DoIP/UDS gateway: a tester connects over DoIP, UDS requests are routed to the FCs over TIPC |
 | **Configuration** | **[[ucm\|AUTOSAR-ucm]]**, **[[vucm\|AUTOSAR-vucm]]**, registry | OTA update agent + fleet campaign |
 | **Hardware** | **[[shwa\|AUTOSAR-shwa]]** | telemetry + power-mode plane |
 

@@ -1,116 +1,103 @@
 # Deployment: Manifest Generation and Serialization
 
 This page covers the first two stages of the Theia pipeline: the **manifest
-Python layer** (the `.art` model loaded into an in-memory object graph) and its
-**serialization to JSON** (the four AUTOSAR deployment manifests). The Bazel
-build and provisioning stages have their own treatment; the conceptual AUTOSAR
-mapping is in **[[Manifest-Structure-and-ARA-Requirements]]**.
-
-All `artheia` commands assume the workspace venv is on PATH
-(`PATH="$PWD/.venv/bin:$PATH"`).
+Python layer** (a `DeploymentLayer` generated from the `.art` model) and its
+**serialization to JSON** (the per-machine deployment manifests). The conceptual
+AUTOSAR mapping is in **[[Manifest-Structure-and-ARA-Requirements]]**; writing a
+rig is **[[Chapter 4 of the tutorial|Tutorial-4-Rig]]**; the commands in the
+context of a whole workspace are in
+**[[Scaffold and Generate Reference|Scaffold-and-Generate-Reference]]**.
 
 ## The pipeline, end to end
 
 ```
- .art (system/, services/)
-   │  load_platform_services(system/services)
+ system/<name>/component.art
+   │  artheia gen-manifest
    ▼
- manifest python layer ── services/manifest/service.py (FC catalog layer)
-   │                       apps/manifest/rig.py        (the demo Rig)
-   │  executor emit / gui emit / generate-manifest
+ manifest/<name>/manifest.py   (DEPLOYMENT: processes, services, one application; machines left open)
+ manifest/<name>/executor.py   (the supervisor tree; yours to edit)
+   │  manifest/<target>/rig.py imports it and binds machines
+   │  theia manifest <target>   (= artheia serialize-manifest manifest.<target>.rig)
    ▼
- serialized JSON ── executor.json, machines.yaml, dist/manifest/<machine>/*.json
-   │  rig_ext (//rules:rig.bzl)  /  theia manifest + theia install
+ dist/manifest/machines.json + dist/manifest/<machine>/*.json
+   │  theia install <target>
    ▼
- bazel build @rig_apps//… ── bundles; install/ runtime layout
-   │  puppet / deploy_rpi4.sh
-   ▼
- provisioned / installed machines
+ install/<machine>/            (what `theia start` runs)
 ```
 
-## 1. The manifest Python layer
-
-The `.art` model is loaded into a Python object graph called a **Rig** — the
-complete deployment: machines, applications, the FC service manifest, the
-process / execution tree, and the supervisor hierarchy.
-
-- **FC catalog** — `artheia/artheia/manifest/clusters.py` lists the 18 FCs
-  (`CLUSTERS` / `BY_SHORT`). `loader.py:load_platform_services(art_root)` walks
-  `<art_root>/<short>/package.art` for each FC, reading the atomic node's TIPC
-  binding into a `LoadedFc`. `art_root` defaults to **`system/services`**
-  (`platform.py:_default_art_root` / `PLATFORM_SERVICES_ROOT`) — the aggregation
-  symlink tree.
-- **`PlatformBase`** (`artheia/artheia/manifest/platform.py`) — the base `Rig`:
-  one application holding all FC components, the service manifest derived from
-  the `.art` TIPC addresses, the per-FC processes, and the supervisor tree.
-- **`services/manifest/service.py`** — the FC-layer plus the hand-authored
-  supervisor tree (`ar_sup` / `core_sup` / `network_sup` / `host_svc_sup` /
-  `pltf_sup` / `app_sup`), with `shwa` pinned to the compute machine.
-- **`apps/manifest/rig.py`** (and `zonal_rig.py`) — the demo vehicle (`apps`):
-  composes the layers, then splits onto two target machines (central runs the
-  platform services minus `shwa` plus the apps; compute runs `shwa` plus `p3`).
-  In a **consuming workspace** this is the user's own `apps/manifest/rig.py`
-  scaffolded by `theia init`; the FC catalog layer above is symlinked from
-  `$THEIA_ROOT`.
-
-## 2. Serialization to JSON
-
-Three commands serialize a Rig. The `TARGET` is a **Python import path** (e.g.
-`apps.manifest.rig`), not `module:attr`; pick the Rig attribute with `--rig`
-(defaults to `*Rig` / `Rig`).
-
-| command | emits |
-| --- | --- |
-| `artheia executor emit <module> [--machine M] [--out f]` | **`executor.json`** — the supervisor tree (whole-rig, or sliced to one machine) |
-| `artheia gui emit <module> [--out f]` | **`machines.yaml`** — per-machine gRPC endpoints for the GUI |
-| `artheia generate-manifest <module> [--out dist/manifest]` | per-machine **`{machine,application,service,execution}.json`** + `index.json` |
+## 1. The manifest Python layer — `artheia gen-manifest`
 
 ```sh
-artheia executor emit apps.manifest.rig                       # whole-rig tree → stdout
-artheia executor emit apps.manifest.rig --machine compute_host --out central.json
-artheia gui emit apps.manifest.rig --out machines.yaml
-artheia generate-manifest apps.manifest.rig --out dist/manifest
+artheia gen-manifest system/<name>/component.art manifest/<name>/manifest.py
 ```
 
-The four per-machine manifests (the AUTOSAR deployment-manifest set; see
-**[[Manifest-Structure-and-ARA-Requirements]]**):
+It writes two files next to each other:
+
+- **`manifest.py`** — a base `DeploymentLayer` named `DEPLOYMENT`: one process per
+  member of the `.art` cluster, service instances from the provided interfaces, and
+  one application that bundles every process and is named after the last segment of
+  the `.art` package. Machines are left open. The module also carries each node's
+  `params { … }` defaults and `config` defaults, so the later steps do not read the
+  `.art` again. Regenerated on every run.
+- **`executor.py`** — the supervisor tree: a `root` supervisor with one
+  `<function_group>_sup` per function group, parenting the processes by name.
+  It is yours to edit: once you have changed it, only `--force` overwrites it. While
+  it is still as generated, `gen-manifest` refreshes it when the cluster's processes
+  change; for a hand-edited one it prints a warning that names the processes missing
+  from the tree (a process missing there is manifested but never started).
+
+The **rig**, `manifest/<target>/rig.py`, is hand-written (or scaffolded by
+`theia init`). It imports `DEPLOYMENT`, declares the machines and binds every
+process and application to one, and exports the result (by convention as `RIG`).
+
+## 2. Serialization to JSON — `theia manifest`
+
+```sh
+theia manifest <target> [--attr ATTR] [--out DIR] [--tipc-netid N]
+```
+
+`<target>` is the directory name under `manifest/` and is mandatory. `--attr`
+selects the rig module's export (default `RIG`). The command first checks the
+`.art` tree for duplicate TIPC addresses, then runs the low-level verb:
+
+```sh
+artheia serialize-manifest manifest.<target>.rig --attr RIG --rig-name <target> --out dist/manifest
+```
+
+`serialize-manifest` takes a dotted Python **import path** to the rig module. It
+validates the deployment first and exits non-zero on any error; it also refuses a
+rig whose machine names are not unique or whose first machine is not the master.
+On success it writes:
 
 | File | Describes |
 | --- | --- |
-| **machine.json** | hardware arch, OS packages |
-| **application.json** | software components on this machine |
-| **service.json** | FC instances pinned here (SOA bindings) |
-| **execution.json** | processes, process→machine map, supervisor slice, node→cpu mappings |
+| `machines.json` | the machine list, the rig name, each machine's role and index, and the application(s) |
+| `<machine>/machine.json` | that machine: arch, OS, cores, role, index |
+| `<machine>/execution.json` | its processes |
+| `<machine>/service.json` | its service instances |
+| `<machine>/application.json` | its applications |
+| `<machine>/executor.json` | the supervisor tree, sliced to that machine |
+| `<machine>/config/<fc>.json` | static params per FC |
+| `<machine>/config/config-defaults.json` | the `config` defaults for the first-boot seed |
 
-These three commands are exactly what `rules/rig.bzl` shells out to under the
-hood (via `artheia rig-deps`) — but you can run them by hand to inspect a rig
-without touching Bazel.
+`serialize-manifest` also accepts `--arch` and `--os` to override the machines'
+architecture and distro tag (one token for all machines, or a comma-list, one per
+machine in name order), so one rig can be serialized for several boards.
+
+After the low-level verb, `theia manifest` deep-merges any per-machine override
+files from `deploy/config/<machine>/*.json` into the output and stages the
+development certificate set into each machine's directory.
 
 ## The `theia` wrappers
 
-In day-to-day use you drive the pipeline through the `theia` launcher rather
-than the raw `artheia` verbs:
+In day-to-day use you drive the pipeline through the `theia` launcher:
 
 ```sh
-artheia gen-manifest apps/system/apps/component.art apps/manifest/app.py  # .art → Python manifest module
-theia manifest        # the rig → dist/manifest/*.json
-theia install         # stage the runtime layout (deb-mode stages /opt/theia/bin binaries)
-theia start           # supervisor forks the FC daemons
+artheia gen-manifest system/<name>/component.art manifest/<name>/manifest.py   # .art → Python manifest module
+theia manifest <target>       # the rig → dist/manifest/*.json
+theia install <target>        # stage the runtime layout → install/<machine>/
+theia start                   # supervisor forks the processes (-d to background)
 ```
 
-## The broader command surface
-
-`artheia --help` lists everything. The load-bearing system-regen commands above
-plus the ones you will meet:
-
-| command | purpose |
-| --- | --- |
-| `parse` | full-tree resolve (validation) — `artheia parse system/system.art` |
-| `gen-netgraph` | nodes + compositions → JSON netgraph (symbolic port → TIPC LUT) |
-| `gen-proto` | `.proto` emission from `.art` (one file per message) |
-| `gen-manifest` | system `.art` → the FC manifest **Python** module (`services/manifest/service.py`) |
-| `gen-fc` | the C++ app scaffold (lib + main + impl) — the single C++-from-`.art` path |
-| `gen-rig` | bootstrap a vendor `rig.py` from a top-level `.art` |
-| `audit-manifest` | `.art` ↔ `rig.py` drift check |
-| `rig-deps` | the JSON the Bazel rig extension consumes |
-| `gen-etcd` | etcd seed for the per-node `config <Msg>` store (the dynamic config, NOT static params) |
+See also: [[Configuration and Migration|Configuration-and-Migration]] for params
+and config, [[Architecture]] for the runtime.

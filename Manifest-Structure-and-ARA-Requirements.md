@@ -103,15 +103,15 @@ Theia maps these AUTOSAR concepts onto its own primitives:
 | AUTOSAR concept | Theia realization |
 | --- | --- |
 | **Execution Management** | the **supervisor** (`platform/supervisor/`) — fork/exec, FG-state ownership, heartbeat watchdog. There is no separate `exec` process. |
-| **Design manifest (ARXML)** | the **`.art` model** under `system/` + `services/` — the design-time source of truth |
-| **Serialization (ARXML → JSON)** | `artheia generate-manifest` emitting the four deploy manifests as JSON |
+| **Design manifest (ARXML)** | the **`.art` model** under `system/` — the design-time source of truth |
+| **Serialization (ARXML → JSON)** | `artheia serialize-manifest` (run by `theia manifest <target>`) emitting the four deploy manifests as JSON |
 | **The four deploy manifests** | `dist/manifest/<machine>/{machine,application,service,execution}.json` |
 | **Service Manifest bindings** | TIPC `type/instance` addresses declared on each `.art` node |
 | **Process / Execution State** | the supervisor's per-child lifecycle state |
-| **PHM supervision** | the supervisor's heartbeat watchdog |
+| **PHM supervision** | the supervisor's heartbeat watchdog detects; the `phm` service runs a fault state machine per entity over those signals and escalates to `sm` |
 | **ARA C++ APIs** | the `GenServer` / `GenStateM` / `GenRunnable` runtime base classes and `RemoteRef` / `RemoteCodec` |
 
-In short: the **`.art` tree is the design manifest**, `generate-manifest` is the
+In short: the **`.art` tree is the design manifest**, `serialize-manifest` is the
 **serialization step**, the per-machine JSON files are the **deploy manifests**,
 and the **supervisor is EM**. See
 **[[Deployment-Manifest-Generation-and-Serialization]]** for the commands and

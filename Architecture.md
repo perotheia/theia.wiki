@@ -14,12 +14,13 @@ thread per node**. The `.art` node shape picks one of three base classes:
 
 | Base class | Shape | Callbacks |
 | --- | --- | --- |
-| **`GenServer`** | sync-first mailbox actor | `handle_call` (request → reply), `handle_cast` (fire-and-forget), `handle_info` (unrouted TIPC frame / internal signal) |
+| **`GenServer`** | sync-first mailbox actor | `handle_call` (request → reply), `handle_cast` (fire-and-forget), `handle_info` (internal signal: a timer tick, a note the node posts to itself) |
 | **`GenStateM`** | finite state machine (Erlang `gen_statem` shape) | per-state event handlers + timeouts |
 | **`GenRunnable`** | free worker thread | `do_start` / `do_loop` / `do_stop` |
 
-`handle_info`'s default is **CRITICAL + abort** — an unrouted frame means the
-netgraph drifted from the wire, which is treated as a bug.
+`handle_info` is local only and its default is a no-op. A frame from the wire that
+no handler claims never reaches it: `TipcMux` logs it as **CRITICAL** and drops it —
+an unrouted frame means the netgraph drifted from the wire, which is treated as a bug.
 
 ### Transport and codecs
 
@@ -45,11 +46,12 @@ realization of AUTOSAR **Execution Management** (there is no separate `exec`
 process).
 
 - **OTP-style lifecycle**: forks and execs each child, supervises it, and reaps
-  it; `theia stop` is a single batch SIGTERM reaped against one deadline.
+  it; `theia stop` sends the supervisor a SIGTERM, on which it stops its children
+  one after another and exits.
 - **Control surface**: exposed as a `gen_server` node on the standard Theia
-  transport (nanopb `ControlRequest`). Operations include `StartChild`,
-  `RestartChild`, `TerminateChild`, `DeleteChild`, `ConfigureTrace`, and
-  `ConfigureLogLevel`.
+  transport (nanopb). Each operation is its own typed call, with no common request
+  envelope. Operations include `StartChild`, `RestartChild`, `TerminateChild`,
+  `DeleteChild`, `ConfigureTrace`, and `ConfigureLogLevel`.
 - **Heartbeat watchdog**: each reporting node beats the supervisor; a missed
   beat marks the child degraded / for restart.
 
@@ -60,25 +62,35 @@ reach the control surface over an IP connection on **`:7700`**. See
 
 ## The Functional Cluster catalog
 
-The full set of 18 AUTOSAR FCs is enumerated in
-`artheia/artheia/manifest/clusters.py` (`CLUSTERS` / `BY_SHORT`). Six ship a
-real daemon today; the rest are placeholders that carry a TIPC slot and the
-AUTOSAR-named interface contract but run no process.
+The platform's Functional Clusters are the members of `cluster Services` in
+`system/services/cluster.art`. Sixteen ship a daemon.
+Two AUTOSAR names have none: `exec` is realized by the supervisor, and `core` is a
+placeholder.
 
 | short | Functional Cluster | Role in Theia | Daemon? |
 | --- | --- | --- | --- |
 | `com` | Communication Management | the gRPC bridge (supervisor ↔ external tools); a two-codec proxy (nanopb on the Theia side, libprotobuf/gRPC on the wire) | ✅ |
+| `crypto` | Cryptography | a broker node in front of the crypto providers (OpenSSL today); callers name key slots and never see key material | ✅ |
+| `diag` | Diagnostics | the tester-facing gateway: DoIP over TCP, UDS requests routed to the FCs over TIPC | ✅ |
+| `fw` | Firewall | generates and applies an nftables ruleset for the IP boundary | ✅ |
+| `idsm` | Intrusion Detection System Manager | manages an eBPF detector and feeds its events into the trace firehose | ✅ |
 | `log` | Log & Trace | logs go **direct to the sink**; `log[trace]` is a logcat-style ring-buffer **trace hub** that observers `Subscribe` to over TIPC | ✅ |
+| `nm` | Network Management | a network-readiness state machine over Linux networking, reported to `sm` | ✅ |
+| `osi` | OS Interface | cgroup v2 CPU and memory limits per FC, and their accounting | ✅ |
 | `per` | Persistency | the config gatekeeper & sole etcd client (etcd at `127.0.0.1:2379`); stores per-node `config <Msg>` as digest-versioned proto bytes (NOT params — see [[Configuration-and-Migration]]) | ✅ |
+| `phm` | Platform Health Management | a fault state machine per entity over the supervisor's signals; escalates to `sm` | ✅ |
+| `rds` | Raw Data Stream | the iceoryx broker (`iox-roudi`) and a status node | ✅ |
 | `sm` | State Management | a `GenStateM` FSM | ✅ |
-| `ucm` | Update & Config Management | software update / config record | ✅ |
-| `shwa` | Safe Hardware Accelerator | pinned to the compute machine | ✅ |
-| `exec` | Execution Management | **realized BY the supervisor**, not a separate process | ⛔ (nop) |
-| `core`, `crypto`, `diag`, `fw`, `idsm`, `nm`, `osi`, `phm`, `rds`, `tsync`, `vucm` | (various) | AUTOSAR placeholders | ⛔ (nop) |
+| `tsync` | Time Synchronization | selects the best registered time source and distributes time with linuxptp | ✅ |
+| `ucm` | Update & Config Management | the on-device update agent: release directories, health-gated rollback | ✅ |
+| `shwa` | Safe Hardware Accelerator | hardware telemetry and the platform power mode | ✅ |
+| `vucm` | Vehicle Update & Config Management | the on-device campaign orchestrator that drives `ucm` | ✅ |
+| `exec` | Execution Management | **realized BY the supervisor**, not a separate process | ⛔ |
+| `core` | Core | placeholder, no process | ⛔ |
 
-Each real FC lives at `services/<fc>/system/<fc>/{package,component}.art` (the
-spec) plus `services/<fc>/{lib,main,impl}/` (generated + hand-owned C++). The
-daemons build independently of any rig, e.g.:
+Each FC's spec is `system/services/<fc>/{package,component}.art`; its C++ is
+`services/<fc>/{lib,main,impl}/` (generated + hand-owned). The daemons build
+independently of any rig, e.g.:
 
 ```sh
 bazel build --config=linux //services/com/main:com //services/sm/main:sm \

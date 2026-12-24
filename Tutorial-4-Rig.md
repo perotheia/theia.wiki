@@ -29,8 +29,8 @@ algebra lets one base shape serve several targets (a single rig vs a split rig) 
 small, readable overrides.
 
 > Reference: `references/manifest-py-syntax.md` in the Theia skill has the full
-> algebra. The in-repo `demo/manifest/{single,split}/rig.py` are the worked
-> examples this chapter is modelled on.
+> algebra. The `manifest/apps/rig.py` that `theia init` wrote (Chapter 2) is the
+> smallest worked example; the rigs below are grown from it.
 
 ## 4.2 A single-machine rig
 
@@ -240,21 +240,22 @@ Things that land in `machines.json` that matter downstream:
   spans, and the arity (`1` = single rig, `2` = central+compute). This is what the
   `.deb` / SWP is *named from*, and what the Distribution model reads.
 - **`on`** — which machine(s) actually run the SWP's processes (the overlay target).
-- **`role_map`** — name → deployment **role** (`{"central": "central"}`). A role is
-  the master/zone distinction a Distribution binds to a board: `central` is the master
-  (etcd + the deployment-wide singletons + the mender gateway); a `zonal` board is a
-  zone-of-responsibility worker (the minimal FC set + a mender agent). Provisioning
-  keys off it. A machine's `role` defaults to its name, so a lone `central` is its own
-  master with no extra authoring.
+- **`role_map`** — name → deployment **role** (`{"central": "master"}` for the §4.2
+  rig). A role is the master/zone distinction a Distribution binds to a board: `master`
+  is the coordinator (etcd + the deployment-wide singletons + the mender gateway); a
+  `zonal` board is a zone-of-responsibility worker (the minimal FC set + a mender
+  agent). Provisioning keys off it. A machine with no `role` gets its own name as the
+  role.
 
 And `machine.json` carries **`etcd: true/false`** and **`role`** per the rig —
 provisioning uses both.
 
 > **Runtime vs your app.** The single/split rigs above are for **your app**. The
 > *framework runtime* (supervisor + ARA services) no longer uses single/split shapes
-> at all — it ships one role-based rig (`manifest/services/rig.py`, exports `RIG` =
-> central-only and `MULTI` = central+zonal), and a Distribution's roles pick which
-> boards materialize. You never author that rig; you consume the runtime it produces.
+> at all — it ships one role-based rig (`manifest/services/rig.py`, one export, `RIG`,
+> with exactly two machines: `master` and `zonal`). How many worker boards get the
+> `zonal` slice is decided at deploy time, not in the manifest. You never author that
+> rig; you consume the runtime it produces.
 
 > **The manifest is the single source of truth.** Don't hand-write ad-hoc JSON
 > downstream; if you need more deploy info, put it in the rig and let

@@ -15,7 +15,7 @@ transport. `tdb` goes local over TIPC; `rtdb` and the GUI go remote over
 ## tdb — the Theia Debug Bridge (adb for Theia)
 
 `tdb` is a `.art`-driven Python debug CLI. All its transport is **probe-backed**
-(`tools/tdb/system/tdb.art` via `artheia.probe`) — never raw TIPC. It works
+(`system/tools/tdb/tdb.art` via `artheia.gen_server.probe`) — never raw TIPC. It works
 two ways, like `adb`: a one-shot command from argv (`tdb ps`), or an interactive
 `prompt_toolkit` REPL (bare `tdb`). `-i <n>[,<n>...]` targets a specific
 supervisor by TIPC instance (`central=0`, `compute=1`).
@@ -24,34 +24,39 @@ Verbs (from `tools/tdb/tdb.py` / `tdb_commands.py`):
 
 | verb | what it does |
 | --- | --- |
-| `ps` | list nodes from the supervisor tree |
+| `apps [<machine>] [<name>]` | the supervisor **tree** (the GUI's Applications view); with a name, one process's metrics |
+| `ps [<machine>] [<name>]` | the flat process list: PID / TID / name / cpu / rss (the GUI's Processes view) |
+| `machines` | the cluster's machines: instance, name, role, present, host (answered over `com`, so an `rtdb` verb) |
 | `supervisor` | supervisor host facts (`GetSystemInfo`) |
 | `info` | host facts + running build (git sha/ts) + start time |
-| `trace [off] <node> [msgtype]` | `ConfigureTrace` a node on/off (msgtype `""` = all kinds) |
+| `trace` | list every node with an active trace and its kinds |
+| `trace <node> <KIND> [off]` | add (or remove) one trace kind on a node: `CAST_OUT`, `CAST_IN`, `CALL_OUT`, `CALL_IN`, `STATEM`, `OTHER` |
 | `trace off` | stop **all** active traces |
 | `trace-config` | show the stored trace config (`GetTraceConfig`) |
 | `loglevel [<node> [lvl]]` | show all / one node's log level; with `lvl`, set it live |
-| `tracecat` (alias `logcat`) | follow the trace firehose (Subscribe to `log[trace]`); `--json` = NDJSON header + decoded inner proto per line |
+| `tracecat` | follow the **trace** firehose (Subscribe to `log[trace]`); `--json` = NDJSON |
+| `logcat [<tag-glob>:<lvl> ...]` | follow the **log** firehose (node log lines), filtered adb-style; `--json` = NDJSON |
 | `restart <name>` | `RestartChild` |
 | `terminate <name>` | `TerminateChild` (stop-and-hold: `no_restart=true`) |
+| `wifi …`, `vpn on\|off` | the `nm` service's wifi profiles and VPN policy |
 | `get-snapshot <label>` | trigger a `per` Snapshot and decode the `.persnap` into JSON (tdb-only — the per path is TIPC/artheia, no gRPC surface) |
+| `clusterid` | this host's TIPC netid (tdb-only) |
 
 ```sh
-tdb ps
-tdb trace sm SmStateMsg
+tdb apps
+tdb trace sm CAST_OUT
 tdb logcat --json
 tdb -i 0,1 ps              # run against both supervisors with a per-instance header
 ```
 
-> `tracecat`/`logcat` follows **traces**, not logs — the firehose carries the
-> `Tracer` records from `log[trace]`. A real log-tailing `logcat` is a separate,
-> unimplemented feature.
+> `tracecat` follows **traces** (the `Tracer` records from `log[trace]`); `logcat`
+> follows **logs** (the nodes' log lines). They are two streams.
 
 ## rtdb — Remote Theia Debug Bridge (tdb over gRPC)
 
 `rtdb` is `tdb`'s twin for **remote** operation. It shares the exact command +
 render layer (`tools/tdb/tdb_commands`), so `rtdb ps` and `tdb ps` print
-byte-for-byte identically — only the transport client differs. Instead of local
+identically — only the transport client differs. Instead of local
 TIPC it drives **gRPC** to `services/com`'s `SupervisorView`, so an operator
 outside the DMZ can observe and control the system over IP.
 
@@ -63,9 +68,9 @@ outside the DMZ can observe and control the system over IP.
 ```
 
 ```sh
-rtdb ps                          # live tree against 127.0.0.1:7700
-rtdb --target 10.0.0.5:7700 ps   # a remote machine's com
-rtdb ps --follow                 # poll-stream the tree (Subscribe)
+rtdb apps                        # live tree against 127.0.0.1:7700
+rtdb --target <board-address>:7700 ps   # a remote machine's com
+rtdb apps --follow               # poll the tree on an interval
 rtdb loglevel sm debug
 rtdb trace sm CAST_OUT
 rtdb restart p3
@@ -75,11 +80,11 @@ It exposes the same verbs as `tdb` **minus `get-snapshot`**.
 `--target host:port` selects the `com` endpoint (default `127.0.0.1:7700`).
 
 Notes:
-- The live tree (`ps --follow`) is a **poll**, not a push — the supervisor's
+- The live tree (`apps --follow`) is a **poll**, not a push — the supervisor's
   event firehose is in-process only, so `com`'s `Subscribe` polls `GetTree` and
   streams each `TreeSnapshot`.
-- `tracecat`/`logcat` subscribes to the collector's own `TraceStream` gRPC
-  (default `:7710`, `services/log` egress-direct).
+- `tracecat` follows `com`'s `TraceStream` gRPC (default `:7710`); `logcat` follows
+  its `LogStream` gRPC (default `:7711`).
 - Stubs are generated once with `./tools/rtdb/gen_protos.sh`; re-run after any
   `.proto` change.
 
@@ -91,18 +96,18 @@ connects to `services/com` and, by default, runs unconfigured against
 `127.0.0.1:7700`. The `SupervisorView` stream is on `:7700`; the trace stream
 (`com`'s `TraceForwarder`) is on `:7710`.
 
-It is a multi-panel `aui` frame (`src/panels/`):
+It is a machines list beside a tabbed notebook (`src/panels/`):
 
 | panel | shows |
 | --- | --- |
-| `system_panel` | supervisor host facts |
-| `processes_panel` | the live process/supervisor tree |
-| `applications_panel` | software components / applications |
-| `machines_panel` | per-machine endpoints (from `machines.yaml`) |
-| `trace_panel` | the live trace stream (decoded via the trace-decoder lib) |
-| `persistency_panel` | `services/per`'s typed view, via `com`'s `PerView` gRPC |
-| `etcd_panel` | the etcd-backed config store |
-| `load_charts_panel` | per-node load charts |
+| `machines_panel` | the left-hand list: per-machine endpoints (from `machines.json`) |
+| `system_panel` | tab **System**: supervisor host facts |
+| `load_charts_panel` | tab **Load Charts**: CPU and memory per FC |
+| `applications_panel` | tab **Applications**: the live supervisor tree, with the control actions on its right-click menu |
+| `processes_panel` | tab **Processes**: the flat process list |
+| `etcd_panel` + `persistency_panel` | tab **Table Viewer**: `per`'s config store, read over `com`'s `PerView` gRPC (not a direct etcd client) |
+| `trace_panel` | tab **Trace**: the live trace stream (decoded via the trace-decoder lib) |
+| `health_panel`, `diag_panel`, `log_panel` | tab **Diagnostic**: a rig health card, a UDS request form, the log stream |
 
 Build it standalone with CMake (it needs `wxWidgets core/base/aui`, `grpc++`,
 `protobuf`, and the vendored `nlohmann/json`):

@@ -4,9 +4,9 @@
 
 # Scaffold + generate — command reference (the `gen-fc` family)
 
-A compact, copy-pasteable reference for the three kinds of repo `theia init`
+A compact, copy-pasteable reference for the four kinds of repo `theia init`
 scaffolds, and the code generators that turn their `.art` into C++. Where the
-[[Tutorial|Tutorial]] walks one workspace linearly, this page puts all three
+[[Tutorial|Tutorial]] walks one workspace linearly, this page puts all four
 kinds side by side.
 
 **The two-stage model:** `theia init` scaffolds a repo (name-driven, no `.art`);
@@ -18,6 +18,7 @@ C++. The FC codegen is the **`gen-fc` family** — one head verb + one sub-verb:
 | `gen-fc <component.art>` | lib + impl + **main** | Bazel app |
 | `gen-fc-lib <package.art>` | lib + impl, **no main** | Bazel node `cc_library` |
 | `gen-fc-lib --vendored <package.art>` | + a **vendored** runtime | standalone Bazel artifact |
+| `gen-fc --composition <Name> --library <component.art>` | lib + impl + **library** (in place of main) | a shared library that a running process loads and unloads |
 
 > The old overloaded `gen-app --kind {fc,package,lib}` is **removed** — it now
 > hard-errors and points at the replacement (`--kind fc` → `gen-fc`, `--kind
@@ -174,6 +175,51 @@ config**.
 
 ---
 
+## Case 4 — plugin (`--kind plugin`) → `gen-fc … --library`
+
+Two nodes: `<Name>Plugin`, a process of its own, and `<Name>View`, a node in a
+shared library that another, running process loads and unloads again
+(`theia::runtime::NodeLibrary`). Unlike the other kinds, `theia init` here writes
+the model, the handlers and the build **and runs the generator itself**, so the
+scaffold builds with no edit.
+
+```sh
+mkdir -p ~/demo/radio && cd ~/demo/radio
+
+theia init --kind plugin --name radio --id 20     # 1. scaffold + generate (runs gen-fc twice)
+
+bazel build //apps/...                            # 2. the process and libRadioView.so
+```
+
+`--id N` (1..32766) is required the first time: the plugin's number in its system,
+the TIPC instance of both its nodes. Optional:
+
+| option | meaning |
+|---|---|
+| `--node-type 0x…`, `--view-type 0x…` | the two role addresses (TIPC types) of your plugin system; they must differ. Defaults `0xD0500001` / `0xD0500002` |
+| `--shared FILE.art` (repeatable) | packages of your system that the plugin imports. The plugin's process gets a client port for each clientServer interface in them, a sender port for each senderReceiver interface, and the address of each node that serves one. The files stay where they are |
+| `--template DIR` | files every plugin of your system has: each file in `DIR` is written to the same place in the plugin, unless a file is already there |
+| `--set KEY=VALUE` (repeatable) | a placeholder of your own, `@KEY@`, for the template |
+
+`.theia` remembers `--shared`, `--template` and `--set`.
+
+Layout:
+
+```
+system/radio/{package,component}.art              the model: messages, the two nodes, their addresses
+apps/RadioPlugin/impl/, apps/RadioView/impl/      yours: handlers, state
+apps/*/{lib,main,library}/, proto/*/              generated (library/ builds libRadioView.so)
+test/try_plugin.py                                tries both: a supervisor and a host
+README.md                                         how to try it; the rules for the library's dependencies
+```
+
+The two generator calls behind step 1 are
+`artheia gen-fc system/radio/component.art --composition RadioPlugin` and
+`… --composition RadioView --library`. The library fits one build of Theia's
+runtime only: build it anew with every update of Theia.
+
+---
+
 ## Regenerating after editing `.art`
 
 The `gen-*` verbs run in ANY scaffolded repo, independent of kind — re-run the
@@ -184,6 +230,7 @@ same codegen command after editing the `.art`. The write-once
 artheia gen-fc      system/pilot/component.art              # ws       (→ apps/ + proto/)
 artheia gen-fc-lib  system/widget/package.art              # package  (→ src/  + proto/)
 artheia gen-fc-lib --vendored system/sensor/package.art    # vendored (→ .    + generated/)
+theia init --kind plugin --name radio                      # plugin: init itself regenerates lib/, main/, library/
 ```
 
 ## The removed verb

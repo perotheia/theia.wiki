@@ -1,17 +1,35 @@
 # Cross-Compiling for Other Boards
 
-Theia cross-compiles its C++ runtime (the supervisor) to other Linux targets —
-Raspberry Pi 4, BeagleBone AI-64, any Debian/aarch64 board — and packs the
-result as a `.deb`. This page explains the moving parts and walks through
-targeting a board the project doesn't ship a config for.
+Theia cross-compiles its C++ runtime (the supervisor) and its services to other
+Linux targets — Raspberry Pi 4, Jetson Orin, BeagleBone AI-64 — and packs the
+result as `.deb`s. This page lists the targets the repository ships, explains the
+moving parts, and says what a new board needs.
 
-> The in-repo `--config=rpi4` is an **example target**, not special. The same
-> mechanism cross-compiles to any board once you supply its **toolchain** and
-> **rootfs**.
+## Targets shipped
+
+One registry names every target: `rules/config/targets.bzl` (mirrored by
+`_TARGETS` in `tools/theia.py`). A target is a **(CPU, distro) pair**, not just a
+CPU: two aarch64 boards on different glibc versions need different sysroots, and
+their binaries are not interchangeable.
+
+| target | board / OS | how it is built | ABI key |
+| --- | --- | --- | --- |
+| `host` | the dev box (x86_64) | native | `amd64` |
+| `noble` | x86_64, Ubuntu 24.04 | native, on a 24.04 box | `noble-amd64` |
+| `jammy` | x86_64, Ubuntu 22.04 | native, on a 22.04 box | `jammy-amd64` |
+| `rpi4` | Raspberry Pi 4, Debian 12 bookworm | cross: `setup_rpi4.sh` sysroot, `--config=rpi4` | `bookworm-arm64` |
+| `jetson` | NVIDIA Jetson AGX, Ubuntu 20.04 focal | registered (`//rules/config:jetson`, `--define theia_target=jetson`); the repository has no sysroot script for it | `focal-arm64` |
+| `orin` | NVIDIA Jetson Orin, Ubuntu 22.04 jammy | cross: `setup_orin.sh` sysroot, `--config=orin` | `jammy-arm64` |
+| `ai64` | BeagleBone AI-64, Debian 13 trixie | cross: `setup_ai64.sh` sysroot, `--config=ai64`; needs an Ubuntu 24.04+ build host | `trixie-arm64` |
+
+The sysroot scripts, what each one installs and why each suite was chosen are in
+the repository's
+[`third_party/sysroot/README.md`](https://github.com/perotheia/theia/blob/main/third_party/sysroot/README.md)
+and in the header of each `setup_*.sh`.
 
 ## A note on the naming (`--config=rpi4` vs `--config=linux`)
 
-These two config names are convenient shorthands, but they conflate three
+These config names are convenient shorthands, but they conflate three
 *independent* concerns. Read them as:
 
 | Shorthand | Really means |
@@ -28,83 +46,77 @@ A cross-compile is the composition of **three exchangeable pieces** — the
 | **2. Toolchain** | the cross-compiler (gcc triple) | `aarch64-linux-gnu-gcc` (apt: `gcc-aarch64-linux-gnu`) |
 | **3. Sysroot (rootfs)** | the target's libraries + headers to link against | a Debian **bookworm** aarch64 rootfs at `third_party/sysroot/rpi4` |
 
-**Same CPU family → same platform + toolchain; only the sysroot changes.** That
-is the key to retargeting: an aarch64 board built on a different Debian release
-reuses pieces 1 and 2 and swaps **only** piece 3.
+**Same CPU family → same toolchain; only the sysroot changes.** The shipped
+aarch64 targets share one toolchain (`//toolchains/aarch64_linux_gnu`); the
+`--define theia_target=<name>` that `--config=orin` and `--config=ai64` set picks
+the sysroot (`rpi4` is the default).
 
-## What the runtime deb contains
+## What the debs contain
 
-Just the **supervisor** binary (`/opt/theia/bin/supervisor`) — the runtime
-fabric an app system runs under. It is **headless** (no GUI), so desktop
-environments on the board (XFCE, GNOME, …) are irrelevant to the build.
+Two on-device packages per target:
+
+- `theia-runtime` — the **supervisor** binary (`/opt/theia/bin/supervisor`) and
+  `theia-migrate`: the runtime fabric an app system runs under.
+- `theia-services` — the service daemons (`/opt/theia/bin/com`, `per`, `sm`, …).
+
+Both are **headless** (no GUI), so desktop environments on the board (XFCE,
+GNOME, …) are irrelevant to the build.
 
 ---
 
-## Worked example: a `.deb` for the BeagleBone AI-64 (Debian 13.5)
+## Worked example: the BeagleBone AI-64 (Debian 13)
 
-The **BeagleBone AI-64** (TI TDA4VM / J721E, Cortex-A72) is **aarch64** — the
-*same CPU family as the Pi 4*. So it reuses the rpi4 platform + toolchain
-unchanged; the only difference is the rootfs: **Debian 13.5 (trixie)** instead
-of the Pi's bookworm.
+The **BeagleBone AI-64** (TI TDA4VM) is **aarch64** — the *same CPU family as the
+Pi 4* — but it is built against its own **Debian 13 (trixie)** sysroot, not the
+Pi's bookworm one.
 
-```
-target:   BeagleBone AI-64 (Cortex-A72, aarch64)
-OS:       Debian 13.5 "trixie" (the XFCE image — desktop is irrelevant here)
-reuse:    platform //rules/config:rpi4  +  aarch64-linux-gnu toolchain
-change:   the sysroot → a trixie aarch64 rootfs
-```
-
-### 1. Build a trixie aarch64 sysroot
-
-`third_party/sysroot/setup_rpi4.sh` bootstraps a *bookworm* rootfs. Make a
-trixie one the same way — debootstrap the trixie suite with the libs the runtime
-links, plus nanopb (the runtime/protos `#include <pb.h>` and link
-`libprotobuf-nanopb.a`, which isn't reliably in the Debian arm64 archive):
+### 1. Build the sysroot (once)
 
 ```sh
-SR=$HOME/sysroots/bbai64-trixie
-sudo debootstrap --arch=arm64 --foreign --variant=minbase \
-  --include=libc6-dev,libstdc++-13-dev,libprotobuf-dev,libgrpc++-dev,libabsl-dev \
-  trixie "$SR" http://deb.debian.org/debian
-sudo cp /usr/bin/qemu-aarch64-static "$SR/usr/bin/"
-sudo chroot "$SR" /debootstrap/debootstrap --second-stage
-
-# stage nanopb (3 tiny .c → aarch64 lib + headers)
-np=$(mktemp -d); curl -fsSL https://github.com/nanopb/nanopb/archive/refs/tags/0.4.7.tar.gz | tar xz -C "$np"
-( cd "$np"/nanopb-0.4.7 && for c in pb_common pb_encode pb_decode; do
-    aarch64-linux-gnu-gcc -c -O2 -fPIC -I. $c.c -o $c.o; done
-  aarch64-linux-gnu-ar rcs libprotobuf-nanopb.a pb_*.o )
-sudo cp "$np"/nanopb-0.4.7/pb*.h "$SR/usr/include/"
-sudo cp "$np"/nanopb-0.4.7/libprotobuf-nanopb.a "$SR/usr/lib/aarch64-linux-gnu/"
+./third_party/sysroot/setup_ai64.sh
 ```
 
-(Trixie ships newer libs than bookworm — `libstdc++6`/`libprotobuf` sonames
-differ. That's fine: cross-linking against the trixie rootfs binds the trixie
-sonames, which is exactly what the board runs.)
+The sysroot lands at `third_party/sysroot/ai64`. That path may be a symlink to a
+bigger disk; or set `THEIA_AI64_SYSROOT=<dir>` for both the script and the build.
+The script needs `debootstrap`, `qemu-user-static` and the aarch64 cross gcc, and a
+build host on **Ubuntu 24.04 or newer** (the 22.04 cross runtime is too old to link
+against trixie).
 
 ### 2. Cross-compile against that sysroot
 
-The `@rpi4_sysroot` repo rule reads `THEIA_RPI4_SYSROOT` — point it at the
-trixie rootfs and the same toolchain links against it:
-
 ```sh
-THEIA_RPI4_SYSROOT="$SR" bazel build //platform/supervisor/main:supervisor --config=rpi4
+bazel build --config=ai64 //platform/supervisor/main:supervisor
 file bazel-bin/platform/supervisor/main/supervisor      # → ELF ARM aarch64
-qemu-aarch64-static -L "$SR" bazel-bin/platform/supervisor/main/supervisor  # smoke-run
 ```
 
-### 3. Pack the `.deb`
+### 3. Pack the `.deb`s
 
 ```sh
-THEIA_RPI4_SYSROOT="$SR" ./.github/scripts/build-rpi4-runtime-deb.sh
-# → dist/debian/theia-runtime/theia-runtime_0.1.0_arm64.deb
+theia manifest services            # the framework's runtime rig
+theia dist services --arch ai64
+# → theia-runtime and theia-services arm64 debs under dist/debian/
 ```
 
-Edit the script's `Depends:` to the trixie sonames (e.g. the newer
-`libstdc++6` / `libprotobuf` versions the binary links — `dpkg-shlibdeps` on the
-board, or read them from the rootfs), then `dpkg -i` on the BeagleBone.
+`theia dist` on a runtime manifest builds both packages for each `--arch` given
+(comma-separated for several). For the Pi 4 alone there is also
+`./.github/scripts/build-rpi4-runtime-deb.sh`, which packs just the supervisor
+into `dist/debian/theia-runtime/theia-runtime_<version>_arm64.deb`.
 
-## Targeting a *different CPU family* (Pi Zero, Jetson, RISC-V…)
+## Adding a board
+
+An **aarch64** board on another distro reuses the toolchain and needs its own
+sysroot and a name:
+
+1. **Registry** — one entry in `rules/config/targets.bzl` and the same entry in
+   `_TARGETS` in `tools/theia.py` (the two are kept in lockstep).
+2. **Platform** — a `platform()` and a `target_<board>` setting in
+   `rules/config/BUILD.bazel` (copy the `ai64` stanzas).
+3. **Sysroot** — a `third_party/sysroot/setup_<board>.sh`, and a branch for it in
+   `toolchains/aarch64_linux_gnu/` (`rpi4_sysroot.bzl` and the `sysroot` select in
+   `BUILD.bazel`).
+4. **Shorthand** — a `build:<board>` block in `.bazelrc`.
+
+## Targeting a *different CPU family* (Pi Zero, RISC-V…)
 
 A non-aarch64 board needs all three pieces, not just the rootfs:
 
@@ -120,9 +132,6 @@ Then `bazel build … --platforms=//rules/config:<board>`.
 
 ## Status / scope
 
-- **Runtime only.** This cross-compiles the **supervisor**. The ARA services
-  (com/per/sm/ucm/log/shwa) additionally need gRPC + etcd cross-built against the
-  target rootfs — a larger lift, not covered here.
 - **Not in CI.** The release pipeline ships amd64 (22.04/24.04) debs; board debs
   are a user-driven cross-compile (the rootfs is large + board-specific). This
   page is the recipe.

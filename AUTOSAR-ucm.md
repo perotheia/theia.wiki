@@ -17,7 +17,10 @@ symlink switching — NOT A/B partitions**.
 
 - The on-device FSM: `IDLE → DOWNLOADED → VALIDATED → STAGED → INSTALLING →
   RESTARTING → VERIFYING → ACTIVE → ROLLBACK` (split across a control front
-  `UcmDaemon`, the executor `UcmGate`, and the FSM `UcmFsm`).
+  `UcmDaemon`, the executor `UcmGate`, and the FSM `UcmFsm`). When an update needs a
+  confirmation, `VERIFYING` goes to `PROVISIONAL` first: installed and running but
+  unconfirmed, until a remote Confirm makes it `ACTIVE`, or a Cancel or the confirm
+  deadline rolls it back.
 - **Release-dir model**: `/opt/theia/releases/<ver>/` + `current` / `previous`
   symlinks, atomic `rename(2)` switch. FULL = re-aim `current`; PARTIAL = swap one
   FC's binary + restart just it. **PHM-health-gated rollback** in seconds.
