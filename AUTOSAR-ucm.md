@@ -24,12 +24,13 @@ symlink switching — NOT A/B partitions**.
 - **Release-dir model**: `/opt/theia/releases/<ver>/` + `current` / `previous`
   symlinks, atomic `rename(2)` switch. FULL = re-aim `current`; PARTIAL = swap one
   FC's binary + restart just it. **PHM-health-gated rollback** in seconds.
-- **Delivery is decoupled from lifecycle**: the bytes arrive via **Mender** (a
-  custom `theia-release` update module that lands the release dir — the supported
-  customization point, since we don't use Mender's rootfs A/B). Mender's
-  `ArtifactInstall_Leave` state-script hands off to UCM (`RequestUpdate`), which
-  runs the AUTOSAR-shaped restart + PHM-verify the bare symlink switch skips. UCM
-  never downloads; Mender never sequences services.
+- **An update that Mender brings does not pass through UCM.** The bytes arrive via
+  **Mender**, whose modules (`theia-swp`, `theia-release`) call `theia-update` of the
+  runtime: it judges the payload, lays the release, switches `current`, restarts the
+  supervisor, checks, and goes back by itself (`platform/runtime/ota/README.md`). The
+  state script that handed an install to UCM (`RequestUpdate`) is gone. UCM's own
+  lifecycle on this page is used only when a vehicle campaign asks for it; it is being
+  replaced by a UCM that coordinates several boards and installs nothing itself.
 
 We keep ARA's atomic-Software-Cluster + state-machine + rollback model and drop the
 A/B-image assumption for a release-dir+symlink scheme that fits a POSIX/systemd box

@@ -227,11 +227,12 @@ transform plugin per changed config. It is applied on the board during install,
 **before** the new release takes over:
 
 ```
-ArtifactInstall on the board:
-  1. unpack the new SWP
+ArtifactInstall on the board (theia-update):
+  1. judge the new SWP and lay it as a release beside the running one
   2. run  theia-migrate forward <SWP>/migration   ← against the STILL-OLD release
-  3. overlay the new FC binaries
-  4. merge the executor subtree + reload the supervisor
+  3. switch `current` to the new release and restart the supervisor
+  4. check that its processes stay up; if not, back to the former release
+     and the settings restored
 ```
 
 Running the migration **first, against the old release**, is deliberate: `per` still

@@ -48,10 +48,10 @@ per-role manifest come from the **S3 runtime plane**
 
 1. **`provision`** — one-time board setup: base dirs, OS packages, etcd, the TIPC
    bearer, the Mender client, and the Theia OTA update modules
-   (`theia-swp` / `theia-app` / `theia-release`) + state-scripts.
+   (`theia-swp` / `theia-release`: a few lines each, which call `theia-update` of the runtime).
 2. **`orchestrate`** — per-deploy: pull the runtime + services `.deb`s from S3,
-   `dpkg -i`, lay the release-dir (`current → releases/<ver>`), push config,
-   reload the supervisor.
+   `dpkg -i`, make the runtime the board's first release (`theia-update first`, the one
+   writer of `current`), push config, reload the supervisor.
 3. **`cleanup`** — the inverse (stop supervisor, remove `/opt/theia`, `dpkg -r`).
 
 Always pass `role` so colony pulls the right `manifest/<role>/` slice.
