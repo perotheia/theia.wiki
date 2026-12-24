@@ -145,6 +145,62 @@ ls /opt/theia/bin            # theia + supervisor + com per sm ucm log shwa …
 If `theia --help` prints a verb list and `artheia --version` prints a version,
 you're ready.
 
+## 1.7 From a source checkout: what the machine needs
+
+The debs carry built binaries. A source checkout (the note in 1.4) builds them
+with Bazel on your machine and runs them there, so the machine needs three
+things the debs would otherwise bring or hide.
+
+**Build packages.** This is the set CI installs before it builds the services
+(`.github/workflows/selftest.yml`):
+
+```sh
+sudo apt-get install -y --no-install-recommends \
+    build-essential cmake pkg-config \
+    libboost-system-dev libboost-thread-dev libboost-random-dev \
+    libssl-dev libprotobuf-dev protobuf-compiler \
+    libgrpc++-dev protobuf-compiler-grpc libabsl-dev \
+    libcpprest-dev libnftables-dev \
+    libmnl-dev libnl-3-dev libnl-route-3-dev
+```
+
+`bazel build //services/...:all` builds every target under `services/`, which is
+more than CI builds, and needs on top of that set:
+
+| Package | For |
+| --- | --- |
+| `libacl1-dev` | the `ara::rds` library links `-lacl` (`services/rds/transport/BUILD.bazel`) |
+| `libiceoryx-binding-c-dev`, `libiceoryx-posh-dev` and the iceoryx base library (`utils` in iceoryx 1.x, `hoofs` in 2.x) | the `ara::rds` transport |
+| `libbpf-dev`, the system `clang`, `bpftool` | the eBPF program of `idsm` (`services/idsm/bpf/BUILD.bazel`); the `idsm` service itself builds without them unless you pass `--define theia_ebpf=on` |
+
+This build needs no nanopb package: it has its own.
+
+**The TIPC kernel module.** Every node talks over TIPC, so load the module
+before `theia start`:
+
+```sh
+sudo modprobe tipc     # where the module is missing: sudo apt-get install linux-modules-extra-$(uname -r)
+```
+
+**etcd, for `per`.** `per` keeps configuration in etcd and connects to
+`127.0.0.1:2379` (the default of its `etcd_endpoint` param). `theia start`
+does not start an etcd. On a development machine run one yourself; your own
+user is enough:
+
+```sh
+etcd --data-dir ~/etcd-data \
+     --listen-client-urls http://127.0.0.1:2379 \
+     --advertise-client-urls http://127.0.0.1:2379
+```
+
+Without an etcd `per` stays up, logs that etcd is not answering and retries;
+until it answers, reads and writes of configuration are refused as unavailable.
+To leave `per` out of a local stack instead, see
+[[Chapter 9, section 9.13|Tutorial-9-Advanced]].
+
+The `rds` service starts the iceoryx broker, `/usr/bin/iox-roudi`, and so needs
+the iceoryx runtime package and a pool configuration: see [[rds|AUTOSAR-rds]].
+
 ---
 
 **You now have:** the Theia dev environment installed from `.deb`, `setup.sh`
