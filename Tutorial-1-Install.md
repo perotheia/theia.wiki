@@ -18,7 +18,7 @@ everything build-time lives in a matching `-dev` package.
 | Audience | Install | Gets |
 | --- | --- | --- |
 | **Run-only target** (a board) | `theia-runtime` `theia-services` | supervisor + service binaries + libs. **Zero build files.** |
-| **App developer** (you, now) | + `theia-framework` `theia-runtime-dev` `theia-services-dev` | the above + the `artheia` CLI, runtime headers, protos, the `.art` tree, the Python manifest |
+| **App developer** (you, now) | + `theia-framework` `theia-runtime-dev` `theia-services-dev` `theia-system-dev` | the above + the `artheia` CLI, runtime headers, protos, the `.art` tree, the Python manifest |
 | **Test author** | + `theia-rf` | the `rf_theia` Robot Framework harness |
 | **Operator** | + `theia-tools` *(Ubuntu 24.04)* | the supervisor-GUI + `rtdb` |
 
@@ -29,7 +29,7 @@ packages `Depends:` their run-only counterpart:
 theia-framework  (artheia wheel + bazel rules + setup.sh; Architecture: all)
    ├─► theia-runtime         supervisor binary                  ← run
    │      └─► theia-runtime-dev   runtime src/hdrs + proto + .art    ← build
-   ├─► theia-services        com/per/sm/ucm/log/shwa + libetcd   ← run
+   ├─► theia-services        the service binaries                ← run
    │      └─► theia-services-dev  service protos + .art + py manifest ← build
    ├─► theia-tools           GUI + rtdb (need com's gRPC; 24.04) ← operate
    └─► theia-rf              rf_theia harness (Architecture: all) ← test
@@ -42,22 +42,23 @@ verb (this is what a release engineer runs):
 
 ```sh
 # from the theia checkout, with the workspace venv on PATH
-PATH="$PWD/.venv/bin:$PATH" theia release            # → dist/debian/*.deb
+PATH="$PWD/.venv/bin:$PATH" theia build-debs         # → dist/debian/*.deb
 ```
 
-`theia release` **with no target** runs the 4-step *full* build (framework → runtime →
-services → package) and drops the `.deb`s under `dist/debian/`. Cross-arch builds:
+`theia build-debs` builds the whole package set (framework, runtime, services, test
+harness) and drops the `.deb`s under `dist/debian/`. It takes no target and pushes
+nothing. Cross-arch builds:
 
 ```sh
-theia release --arch host,rpi4       # amd64 + arm64 (bookworm)
-theia release --arch jetson          # focal-arm64
+theia build-debs --arch host,rpi4    # several platforms in one go (default: host)
+theia build-debs --distro ubuntu24   # on a 24.04 box
 ```
 
-> Two verbs, two jobs. `theia dist <target>` *builds* debs from a serialized
-> manifest (the runtime deb-set, or a per-machine app bundle); `theia release
-> <target> --s3 URL` *pushes* the built runtime plane to S3. The no-target
-> `theia release` above is the one-shot full-package build for cutting the dev
-> environment — that's what you want here. See Chapter 5 for the deploy chain.
+> Three verbs, three jobs. `theia build-debs` builds the development packages you
+> install here. `theia dist <target>` builds what one rig gets, from a serialized
+> manifest. `theia release <target>` builds the runtime plane for a target and pushes
+> it to S3; without a target it refuses and names `build-debs`. See Chapter 5 for the
+> deploy chain.
 
 Otherwise your team publishes the `.deb`s to an apt repo or a shared drive — get
 them from there.
@@ -149,7 +150,7 @@ you're ready.
 **You now have:** the Theia dev environment installed from `.deb`, `setup.sh`
 sourced, `artheia` installed into your venv, `theia`/`artheia` on your `PATH`.
 
-**Next:** [Chapter 2 — Start a new workspace](02-new-workspace.md), where you
+**Next:** [[Chapter 2 — Start a new workspace|Tutorial-2-Workspace]], where you
 scaffold *your own* repo against this installed framework.
 
 ---

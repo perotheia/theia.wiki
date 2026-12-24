@@ -117,7 +117,7 @@ observed it live.
 
 ## Where to go next
 
-- **Deploy at scale, over time** — [Chapter 9 — Advanced deployment](09-advanced-deploy.md):
+- **Deploy at scale, over time** — [[Chapter 9 — Advanced deployment|Tutorial-9-Advanced]]:
   higher-arity fleets (one master + N workers, the role-vs-name identity split),
   semantic versioning of an app SWP, and config migrations.
 - **Deeper `.art`** — `references/art-lang-grammar.md` (the full grammar),

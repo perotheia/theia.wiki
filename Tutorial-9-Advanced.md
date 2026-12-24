@@ -550,8 +550,8 @@ per-instance config, poked from the shell with `theia cast`/`call`); and
 several into one app in an integration workspace.
 
 **Next:** you have finished the tutorial. Revisit
-[Chapter 5](05-distribution-s3.md) to bind a specific runtime + SWP version into a
-Distribution, and [Chapter 6](06-provision-board.md) to deploy it across a
+[Chapter 5](Tutorial-5-Distribution) to bind a specific runtime + SWP version into a
+Distribution, and [[Chapter 6|Tutorial-6-Provision-Deploy]] to deploy it across a
 multi-board fleet.
 
 ---

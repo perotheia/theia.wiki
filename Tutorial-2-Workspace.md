@@ -13,15 +13,20 @@ workspace** — your own git repo, bound to the installed framework, where you a
 ```sh
 mkdir ~/my_ws && cd ~/my_ws
 source /opt/theia/setup.sh        # if not already in your shell profile
-theia init                        # scaffold THIS dir as a Theia workspace
+theia init --name apps            # scaffold THIS dir as a Theia workspace
 ```
 
-`theia init` (with no args) scaffolds a **bare** workspace: the supervisor + your own
-apps, no ARA services. If your app will use the ARA services (com / log / per / sm /
-ucm / shwa), add them up front:
+`--name` is the name of your application package. It becomes three things at once: the
+source folder `system/<name>/`, the manifest target `manifest/<name>/`, and the word you
+pass to `theia manifest`, `theia install` and `theia dist`. Without `--name` the folder's
+own name is taken (`my_ws` here). This tutorial uses `apps`.
+
+`theia init` scaffolds a **bare** workspace: the supervisor + your own apps, no ARA
+services. If your app will use the ARA services (com / log / per / sm / ucm / shwa and
+the others), add them up front:
 
 ```sh
-theia init --with-services
+theia init --name apps --with-services
 ```
 
 `theia init` is **idempotent** — re-run it any time (e.g. to add `--with-services`
@@ -36,18 +41,21 @@ my_ws/
   system/
     system.art               the workspace aggregator (resolves everything)
     apps/
-      package.art            YOUR app package — system.apps (empty to start)
-      component.art          YOUR compositions + cluster (empty to start)
-    platform/runtime              ─┐
-    supervisor                     ├─ relative SYMLINKS into $THEIA_ROOT (not copied)
-    services (if --with-services) ─┘
+      package.art            YOUR app package — system.apps (a placeholder to start)
+      component.art          YOUR compositions + cluster (a placeholder to start)
+    platform/runtime, supervisor, services, platform/msgs
+                             only with --with-services: relative SYMLINKS into $THEIA_ROOT
   apps/                      home for the generated C++ (gen-fc --out apps)
   proto/                     home for the generated proto (gen-fc --proto-out proto)
   manifest/
-    bootstrap/rig.py         a one-machine smoke-test rig
+    apps/rig.py              a one-machine rig: the target `apps`
+  deploy/registry, deploy/config   homes for a rig's data (empty)
   MODULE.bazel               a stripped Theia bazel module (binds @pero_theia)
   .bazelrc  .bazelversion
-  .theia                     records the bound THEIA_ROOT
+  setup_local.sh             activates THIS workspace from anywhere
+  .mcp.json                  the MCP servers for an agent working here
+  .gitignore  README.md
+  .theia                     records the bound THEIA_ROOT and the name
 ```
 
 Two things to understand:
@@ -55,9 +63,10 @@ Two things to understand:
 - **`system/apps/` is YOUR canonical app source.** Package `system.apps`. You author
   here. It maps 1:1 from the fully-qualified name — there is no `apps/system/apps`
   indirection.
-- **Theia is not vendored.** `system/platform/runtime`, `system/supervisor` (and,
-  with `--with-services`, `system/services`) are *relative symlinks* into
-  `$THEIA_ROOT`. Upgrading Theia is a re-source, not a re-copy.
+- **Theia is not vendored.** A bare workspace holds nothing of the framework: the
+  supervisor is staged from `$THEIA_ROOT` when you install. With `--with-services`
+  the framework's `.art` that your system imports is linked in by *relative symlinks*
+  into `$THEIA_ROOT`. Upgrading Theia is a re-source, not a re-copy.
 
 ## 2.3 How `theia` resolves "yours" vs "the framework"
 
@@ -74,19 +83,20 @@ You don't manage any of this by hand — it's set up by `theia init`. Just know 
 
 ## 2.4 The smoke test (optional, recommended)
 
-`theia init` scaffolds `manifest/bootstrap/rig.py` — a one-machine rig you can run
-immediately to prove the toolchain works end to end on your box, even before you've
-written any app code:
+The scaffold holds a placeholder application and a one-machine rig,
+`manifest/apps/rig.py`, so you can prove the toolchain end to end on your box before
+you have written any code:
 
 ```sh
-# generate the bootstrap manifest, install the runtime layout locally, run it
-theia manifest bootstrap
-theia install bootstrap
+artheia gen-fc system/apps/component.art          # C++ into apps/, proto into proto/
+artheia gen-manifest system/apps/component.art manifest/apps/manifest.py
+theia manifest apps                               # the rig → dist/manifest/
+theia install apps                                # build, then stage into install/
 theia start
 ```
 
-`theia install` takes the same `<target>` as `theia manifest` — the
-`manifest/<target>/rig.py` dir name (`bootstrap` here).
+`theia manifest` and `theia install` take the same `<target>`: the folder name under
+`manifest/` (`apps` here). Neither has a default.
 
 `theia start` brings up the supervisor (and the services, if you initialized
 `--with-services`) on your local machine. In another terminal:
@@ -101,16 +111,15 @@ terminal and it blocks until you stop it. Stop it with `Ctrl-C` (a single batch
 shutdown of all workers). To run it in the **background** instead (so the shell
 returns), pass `-d` / `--detach` and bring it down later with `theia stop`.
 
-> If `theia start` complains that `per` can't find `libetcd-cpp-api.so`, your
-> `setup.sh` wasn't sourced — it exports the `LD_LIBRARY_PATH` that points at the
-> bundled lib. Re-`source /opt/theia/setup.sh`.
+The full list of what each verb reads and writes is in
+[[Scaffold and Generate Reference|Scaffold-and-Generate-Reference]].
 
 ---
 
 **You now have:** your own workspace, bound to the framework, with an empty
-`system.apps` package and a working bootstrap rig.
+`system.apps` package and a working one-machine rig.
 
-**Next:** [Chapter 3 — Write your first application](03-first-application.md), where
+**Next:** [[Chapter 3 — Write your first application|Tutorial-3-First-App]], where
 you fill `system/apps/` with a real Functional Cluster.
 
 ---

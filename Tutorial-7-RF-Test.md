@@ -132,7 +132,7 @@ self-describes via traces, the harness decodes and asserts. (See `demo_fsm.robot
 **You now have:** a Robot Framework test that drives your FC over the probe and
 asserts on its behaviour — runnable in CI.
 
-**Next:** [Chapter 8 — The operator GUI](08-operator-gui.md), to watch the whole
+**Next:** [[Chapter 8 — The operator GUI|Tutorial-8-Operator-GUI]], to watch the whole
 thing live.
 
 ---

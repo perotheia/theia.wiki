@@ -350,7 +350,7 @@ Distribution "split" 2.0
 a clear picture of the four release verbs and two deploy paths (Ansible vs Mender),
 and the Distribution model that ties runtime + SWP together for fleet OTA.
 
-**Next:** [Chapter 6 — Deploy from the Ground Station](06-provision-board.md), where you
+**Next:** [[Chapter 6 — Deploy from the Ground Station|Tutorial-6-Provision-Deploy]], where you
 bring up a rig, enrol it through the GS, and deploy your Distribution onto it.
 
 ---

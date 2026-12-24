@@ -217,8 +217,8 @@ framework) automatically. A clean build means your FC is ready to run.
 
 ## 3.8 Run it locally (optional)
 
-You can already smoke-test it on your own machine via the bootstrap rig from
-Chapter 2 — but a *real* deployment needs a rig that places your cluster onto
+You can already smoke-test it on your own machine via the one-machine rig from
+Chapter 2 (`theia manifest apps && theia install apps && theia start`) — but a *real* deployment needs a rig that places your cluster onto
 machines. That's the next chapter.
 ```
 > **Regen discipline.** Generated files carry an `AUTO-GENERATED … DO NOT EDIT`
@@ -231,7 +231,7 @@ machines. That's the next chapter.
 **You now have:** a working Functional Cluster — modelled in `.art`, generated,
 with real handler logic, building clean.
 
-**Next:** [Chapter 4 — Write and shape `rig.py`](04-rig-py.md), where you describe
+**Next:** [Chapter 4 — Write and shape `rig.py`](Tutorial-4-Rig), where you describe
 *which machine* runs your cluster.
 
 ---

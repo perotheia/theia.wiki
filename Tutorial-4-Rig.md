@@ -279,7 +279,7 @@ python3 -c 'import json; d=json.load(open("dist/manifest/central/machine.json"))
 **You now have:** a rig (single and/or split) that places your cluster onto
 machines, serialized to JSON manifests — with etcd placement and SWP arity baked in.
 
-**Next:** [Chapter 5 — Make a Distribution & publish to S3](05-distribution-s3.md),
+**Next:** [Chapter 5 — Make a Distribution & publish to S3](Tutorial-5-Distribution),
 where you turn the build + manifest into a deployable, versioned bundle.
 
 ---

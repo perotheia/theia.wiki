@@ -259,7 +259,7 @@ the Ground Station with the GS↔rig SSH key, its runtime provisioned from the S
 plane, and your app deployed as a versioned Distribution with the result tracked in
 Action History.
 
-**Next:** [Chapter 7 — Write a Robot Framework test](07-rf-test.md), to drive your app
+**Next:** [[Chapter 7 — Write a Robot Framework test|Tutorial-7-RF-Test]], to drive your app
 and assert on its behaviour.
 
 ---
