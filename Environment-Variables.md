@@ -3,7 +3,7 @@
 This page lists every environment variable whose name starts with `THEIA_` that the code of the
 theia repository reads, at run time or when a tool runs. Each row names one line of code that reads
 the variable. Paths are relative to the repository root, and the line numbers are those of commit
-`0f6199e` of `main`: in a later commit the file is the same and the line may have moved, so search
+`0f6199e` of `main` (two rows were brought up to `5528c71`): in a later commit the file is the same and the line may have moved, so search
 the file for the name.
 
 How to read the table:
@@ -121,8 +121,8 @@ The theia CLI is `tools/theia.py`, started by the script `theia` in the reposito
 | `THEIA_RUNTIME_BUCKET` | `theia release`, `tools/theia.py:2801`; `theia cert copy`, `tools/theia.py:4469` | `theia-runtime` | The name of the storage bucket for runtime packages and for the public verification key. The option `--bucket` comes first. |
 | `THEIA_SWP_BUCKET` | theia CLI (publishing and looking up software packages), `tools/theia.py:4806` | `theia-swp` | The name of the storage bucket for software packages. |
 | `THEIA_MODELS_BUCKET` | `theia models`, `tools/theia.py:7654`; `theia release-swp`, `tools/theia.py:3968` | `theia-models` | The name of the storage bucket for models. In `theia models` the option `--bucket` comes first. |
-| `THEIA_S3` | `theia models`, `tools/theia.py:7649`; `theia release-swp`, `tools/theia.py:3960` | none: required when `--s3` is not given (in `release-swp` only for a package that needs models) | The address of the S3 store that holds the models. |
-| `THEIA_S3_URL` | `theia cert copy`, `tools/theia.py:4468` | none: required when `--s3` is not given | The address of the S3 store to which the public verification key is uploaded. Note that this is a different name from `THEIA_S3`. |
+| `THEIA_S3` | `theia models`, `tools/theia.py:7649`; `theia release-swp`, `tools/theia.py:3960` | none: required when `--s3` is not given (in `release-swp` only for a package that needs models) | The address of the S3 store that holds the models. `theia cert copy` takes it too, for the store of the verification key, when `THEIA_S3_URL` is not set. |
+| `THEIA_S3_URL` | `theia cert copy`, `tools/theia.py` | none; `THEIA_S3` is taken when this one is not set, and one of the two or `--s3` is required | The address of the S3 store to which the public verification key is uploaded. The older name for `THEIA_S3` in this one command; since commit `5528c71` either works. |
 | `THEIA_GS_URL` | theia CLI, the commands that talk to the ground station (provision, deploy, rollout, enroll, fleet, releases, distributions, target), `tools/theia.py:7168` | `http://localhost:8088` | The base address of the ground station's API. Documented in `contrib/skills/theia/references/fleet-deploy-cli.md`. |
 | `THEIA_GS_KEY` | theia CLI, the same commands, `tools/theia.py:7169` | empty (no key is sent) | A secret: the API key of the ground station, sent as a header with every call. Documented in `contrib/skills/theia/references/fleet-deploy-cli.md`. |
 | `THEIA_DEV_CERT_SANS` | `tools/gen_dev_certs.sh:24` | empty | Extra names for the development server certificate, as a comma-separated list of `DNS:<name>` and `IP:<address>` entries. The third argument of the script comes first. |
@@ -163,7 +163,6 @@ for a program that comes from somewhere else.
 |---|---|---|
 | `THEIA_RELEASE` | theia-update, `platform/runtime/ota/update/theia_update.cc:670` | The release's own `health` program: the folder of the release being checked. Documented in `platform/runtime/ota/README.md`. |
 | `THEIA_ARTIFACT` | theia-update, `platform/runtime/ota/update/theia_update.cc:671` | The release's own `health` program: the name of the release. Documented in `platform/runtime/ota/README.md`. The only reader in the repository is a test's stand-in `health` script (`platform/runtime/ota/test/test_theia_update.py:636`). |
-| `THEIA_SUPERVISOR_INSTANCE` | `theia start`, `tools/theia.py:569` | Not determined: `theia start` puts the value of `--instance` into it for the supervisor, and nothing in the repository reads it. |
 
 ## Named in documentation only
 

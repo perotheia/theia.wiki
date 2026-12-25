@@ -96,9 +96,19 @@ is restarted, one that is gone is stopped. `theia-tree reload --check <name>` an
 processes then ran for ten seconds without a restart. A supervisor that starts anew reads the same folder,
 so the plugins of a board come back with it.
 
-**Not built yet:** bringing plugins with an update. `theia-update` does not lay, change or reload a tree
-file, and the repository lists "the plugins of an image after an update of its whole release" as not there
-yet. Until it is, check a board's plugins with `theia-tree list` after its release was updated.
+A plugin's file lies outside the release, so it outlives an update: the supervisor that starts with the
+new release, or with the former one on the way back, reads the folder again and starts the group. A test
+holds that (`plugins_stay` in `platform/runtime/ota/test/test_theia_update.py`). Two things to know:
+
+- The check after an update looks at the release's own programs only. A plugin that does not run with the
+  new release does **not** send the update back: look with `theia-tree list`.
+- A name or a TIPC address that the new release has itself is taken: the plugin's file is then refused,
+  with the reason in the supervisor's log and in `theia-tree list`.
+
+A program that stood in the former release's own `executor.json` and is not in the new one is gone; the
+update names it (`WARNING: runs with …`).
+
+**Not built yet:** an update that *brings* a plugin. `theia-update` lays no file in that folder.
 
 ## Trying it by hand
 
