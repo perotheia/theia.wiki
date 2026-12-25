@@ -55,6 +55,7 @@ venv. The package set and the install steps are in
 | **[[AUTOSAR-Communication-Matrix]]** | Which FC talks to which, cast or call |
 | **[[Manifest-Structure-and-ARA-Requirements]]** | Adaptive-AUTOSAR doctrine and how Theia realizes it |
 | **[[Configuration-and-Migration]]** | params (static RO JSON) vs config (etcd proto), and the config-schema migration tooling |
+| **[[Environment-Variables]]** | every `THEIA_*` variable the code reads: who reads it, its default, what it does |
 | **[[Advanced-Tools]]** | `tdb`, `rtdb`, and the supervisor GUI |
 | **[[MCP-and-Skills]]** | The theia, artheia and rf-theia MCP servers and the Claude Code skills |
 

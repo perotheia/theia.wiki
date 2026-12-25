@@ -24,6 +24,7 @@
 - [[Communication Matrix|AUTOSAR-Communication-Matrix]]
 - [[Manifests + ARA|Manifest-Structure-and-ARA-Requirements]]
 - [[Configuration + Migration|Configuration-and-Migration]]
+- [[Environment Variables|Environment-Variables]]
 - [[Advanced Tools|Advanced-Tools]]
 - [[MCP + Skills|MCP-and-Skills]]
 
