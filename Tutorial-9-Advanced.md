@@ -29,8 +29,8 @@ A deployment's **arity** is how many machines it spans. Chapter 4 showed arity-1
 
 > **One `master`, N `zonal` workers.** The `master` is the coordinator — it hosts
 > the single per-cluster etcd, the deployment-wide singletons (`per`, `sm`, `phm`,
-> `com`, `vucm`), and the mender gateway. Every other board is a `zonal` worker: the
-> minimal per-board FC set (`ucm` + `shwa`) plus a mender agent that reaches the
+> `com`, `ucm`), and the mender gateway. Every other board is a `zonal` worker: the
+> minimal per-board FC set (`shwa`) plus a mender agent that reaches the
 > server through the master's proxy. One master + as many workers as your rig has.
 
 The framework runtime ships this shape as a **role-based rig** you *consume* (you

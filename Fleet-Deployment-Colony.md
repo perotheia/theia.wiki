@@ -29,9 +29,9 @@ The framework services manifest declares exactly **two roles** whose name *is*
 the role:
 
 - **`master`** — the coordinator: etcd + every platform singleton (com, per, sm,
-  phm, vucm, …) + the Mender gateway.
+  phm, ucm, …) + the Mender gateway.
 - **`zonal`** — a zone-of-responsibility worker: the minimal per-board slice
-  (`ucm` + `shwa`). It reaches the master's singletons over TIPC and the shared
+  (`shwa`). It reaches the master's singletons over TIPC and the shared
   etcd.
 
 **One `master`, N `zonal`.** The framework names no boards — colony fans the one

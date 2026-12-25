@@ -20,9 +20,9 @@ a fresh scaffold, on every push to main.
 - A **supervisor** that fork/exec's the FC daemons, owns their lifecycle and
   Function-Group state, runs a heartbeat watchdog, and exposes a control
   surface — Theia's realization of AUTOSAR **Execution Management**.
-- Sixteen service FCs, each a daemon of its own (`com`, `crypto`, `diag`, `fw`,
-  `idsm`, `log`, `nm`, `osi`, `per`, `phm`, `rds`, `sm`, `tsync`, `ucm`, `shwa`,
-  `vucm`), all declared in `.art`.
+- Fifteen service FCs, each a daemon of its own (`com`, `crypto`, `diag`, `fw`,
+  `idsm`, `log`, `nm`, `osi`, `per`, `phm`, `rds`, `sm`, `tsync`, `ucm`, `shwa`),
+  all declared in `.art`.
 - A code-generation pipeline that turns the `.art` model into C++ daemons and
   into the four AUTOSAR deployment manifests (machine / application / service /
   execution) as JSON.

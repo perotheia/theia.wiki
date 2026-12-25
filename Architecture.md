@@ -71,7 +71,7 @@ reach the control surface over an IP connection on **`:7700`**. See
 ## The Functional Cluster catalog
 
 The platform's Functional Clusters are the members of `cluster Services` in
-`system/services/cluster.art`. Sixteen ship a daemon.
+`system/services/cluster.art`. Fifteen ship a daemon.
 Two AUTOSAR names have none: `exec` is realized by the supervisor, and `core` is a
 placeholder.
 
@@ -90,9 +90,8 @@ placeholder.
 | `rds` | Raw Data Stream | the iceoryx broker (`iox-roudi`) and a status node | ✅ |
 | `sm` | State Management | a `GenStateM` FSM | ✅ |
 | `tsync` | Time Synchronization | selects the best registered time source and distributes time with linuxptp | ✅ |
-| `ucm` | Update & Config Management | the on-device update agent: release directories, health-gated rollback | ✅ |
+| `ucm` | Update & Config Management | coordinates the update of a vehicle with several boards: all keep the release or none; a board's own update is `theia-update`'s | ✅ |
 | `shwa` | Safe Hardware Accelerator | hardware telemetry and the platform power mode | ✅ |
-| `vucm` | Vehicle Update & Config Management | the on-device campaign orchestrator that drives `ucm` | ✅ |
 | `exec` | Execution Management | **realized BY the supervisor**, not a separate process | ⛔ |
 | `core` | Core | placeholder, no process | ⛔ |
 

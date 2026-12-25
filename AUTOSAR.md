@@ -34,7 +34,7 @@ though our internals don't.
 
 ARA groups the platform into building blocks. Theia implements them as `.art`
 nodes/compositions; some are real services, some are AUTOSAR-named placeholders,
-and **seven carry deliberate Theia adaptations** (linked below).
+and **six carry deliberate Theia adaptations** (linked below).
 
 | Building block | FC | Theia status |
 | --- | --- | --- |
@@ -44,16 +44,15 @@ and **seven carry deliberate Theia adaptations** (linked below).
 | **Safety** | phm | health → mode escalation (FgGate) |
 | **Security** | crypto, idsm, fw | OpenSSL provider, eBPF IDS, nftables firewall |
 | **Diagnostic** | diag (dm) | DoIP/UDS gateway: a tester connects over DoIP, UDS requests are routed to the FCs over TIPC |
-| **Configuration** | **[[ucm\|AUTOSAR-ucm]]**, **[[vucm\|AUTOSAR-vucm]]**, registry | OTA update agent + fleet campaign |
+| **Configuration** | **[[ucm\|AUTOSAR-ucm]]**, registry | the update of a vehicle with several boards |
 | **Hardware** | **[[shwa\|AUTOSAR-shwa]]** | telemetry + power-mode plane |
 
-Pages for the seven adapted FCs:
+Pages for the six adapted FCs:
 **[[tsync\|AUTOSAR-tsync]]** ·
 **[[shwa\|AUTOSAR-shwa]]** ·
 **[[per\|AUTOSAR-per]]** ·
 **[[nm\|AUTOSAR-nm]]** ·
 **[[ucm\|AUTOSAR-ucm]]** ·
-**[[vucm\|AUTOSAR-vucm]]** ·
 **[[rds\|AUTOSAR-rds]]**
 
 ## Communication matrix

@@ -35,7 +35,7 @@ theia rig down        # tear the rig down when you're finished
 | container | sshd port | role |
 |---|---|---|
 | `theia-central` | `2201` | the coordinator board (the singletons + mender-gateway; it uses the `theia-etcd` container's etcd) |
-| `theia-compute` | `2202` | a zone worker board (ucm + shwa) |
+| `theia-compute` | `2202` | a zone worker board (shwa) |
 | `theia-frontal` | `2203` | a third bare rig (a rig's role is assigned when it is provisioned); this chapter does not use it |
 
 All run `network_mode: host`, so they share the host network **and** the host TIPC
