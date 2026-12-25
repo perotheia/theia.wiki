@@ -19,6 +19,7 @@
 - [[Architecture]]
 - [[Deployment + Serialization|Deployment-Manifest-Generation-and-Serialization]]
 - [[Fleet Deploy (Colony + GS)|Fleet-Deployment-Colony]]
+- [[Updates over the air|Updates-Over-The-Air]]
 - [[Cross-Compiling for Other Boards|Cross-Compiling-for-Other-Boards]]
 - [[AUTOSAR]]
 - [[Communication Matrix|AUTOSAR-Communication-Matrix]]
