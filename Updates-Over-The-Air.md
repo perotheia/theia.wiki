@@ -4,6 +4,9 @@ How new software reaches a board that is already in the field, who does which pa
 when it goes wrong. This page is the overview; the full text is in the repository,
 `platform/runtime/ota/README.md`, and that file is right where the two differ.
 
+Who may sign an update, what a board checks before it installs one and why there is no way down are rules of
+the [[security model|Security-Model]] (section 8); this page describes the mechanism that keeps them.
+
 ## Who does what
 
 | Part | What it does | What it does not do |

@@ -6,6 +6,9 @@ Station (GS)** drives it from a web UI. This is the production analogue of the
 local `theia manifest → install → start` loop — see
 [[Deployment-Manifest-Generation-and-Serialization]] for that.
 
+How a board gets its identity, which keys exist and where each lives, and when colony's shell access ends are
+rules of the [[security model|Security-Model]] (sections 3 to 6 and 10).
+
 The [[Tutorial]] walks the whole flow hands-on in
 **[[Provision + Deploy|Tutorial-6-Provision-Deploy]]**; this page is the
 reference model behind it.
