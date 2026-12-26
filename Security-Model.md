@@ -7,7 +7,7 @@ whom and by which key. It covers the three parts of a fleet: the software on a b
 [ground station's setup](https://github.com/perotheia/ground-station/wiki/Setup)). Where one of them disagrees with
 this page, this page is the rule and the other page is to be mended.
 
-> Version 0.4, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
+> Version 0.5, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
 > rule today: what the code keeps and what is missing is on the page [[Security alignment|Security-Alignment]],
 > and a rule that is not yet kept is work to do, not a reason to change the rule.
 
@@ -399,10 +399,10 @@ A board installs an update only when **all** of these hold, and it checks them i
   asks for it, and nothing here stands in its way.
 - **U9.** Every installation, refused or done, is reported with its reason and kept in the register: what each
   unit runs is known, not assumed.
-- **U10.** The update server takes its orders from the ground station alone: its management login is the
-  ground station's, and no person holds it. Because a board installs only what a release key signed (U1), the
-  road an update took does not decide whether it is genuine; but a deployment that is not in the ground
-  station's record is an event (B5), and nobody makes one by hand.
+- **U10.** Who may sign in to the update server is outside this model. The access to that server (its
+  firewall, its managed logins, the perimeter of the deployment it runs in) is the task of those who operate
+  the deployment. This model's own answer does not depend on it: a board installs only what a release key
+  signed (U1), whichever road it came by.
 
 ## 9. On the board
 
