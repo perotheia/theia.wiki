@@ -33,6 +33,7 @@ is listed here until a change closes it, and the line then moves to the first ta
 | 3 | The signer gives any role to any holder of that key, the ground station's own role included; with such a certificate com's provisioning call rewrites a board's identity. | A3 | ground-station `routers/pki.py`, theia com `Provision` |
 | 4 | The CA lies in the API's own directory and is made at first use. There are no fleets: one CA and one release key for all boards. | A1, A2 | ground-station `routers/pki.py` |
 | 5 | Colony's shell key is on every board for good, with root. | H5, H6 | colony `ansible/` |
+| 5a | Whoever may sign in to the update server, by its page or its management interface, can upload an artifact and deploy it to any accepted board. The ground station's checks run only in its own call and never see such a deployment, and a board whose image verifies no signature does not ask who sent it. | U1, U10 | the update server's login; ground-station `routers/deployments.py` |
 
 **Reaches one board from a network it is on**
 
@@ -89,6 +90,7 @@ in section 2 has moved to section 1.
 | G7 | The shell key and shell certificates: for the listed key of a `service` person, one unit, 8 hours, logged. (H5) | A certificate for unit A opens nothing on unit B, and nothing after its end. |
 | G8 | The register: unit, fleet, both public keys, the kind of zone, vehicle, lifecycle, state. The ground station and the update server serve a board only while it is active. (I3) | A revoked unit is refused at once by both. |
 | G9 | The vault's log of every signature; refusals from boards are received and shown. (B5) | Each check above leaves its line. |
+| G10 | The update server's management login belongs to the ground station alone; no person and no script holds it. A deployment that is not in the ground station's record is shown as an event. (U10) | A deployment made at the update server directly is seen at the ground station; with G5 and a board that verifies, it installs nothing unsigned. |
 
 ### Step 3: the security zone and its engine (theia, colony)
 
