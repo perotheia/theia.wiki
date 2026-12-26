@@ -88,6 +88,19 @@ in section 2 has moved to section 1.
 
 ### Step 2: the security vault (ground station)
 
+**State, 26 December 2026.** G3, G3a, G4, G4a, G5, G6, G8 and the log of G9 are written and accepted by both
+reviews (the rules, and the code). They stand on branches and are on no public main yet, and nothing of them has
+run on a ground station: the first trial is a host of its own for this purpose. Their lines in section 2 move when
+that trial has passed. G7 (shell certificates) is not in this step. Two things this step does not do and says so:
+
+- **A host with several fleets keeps some things once.** The catalog, the uploads, the distributions, the plans
+  and the pins are the first fleet's, or the host's; the catalog's reads, the update server's list of deployments
+  and com's views are not bound to a fleet. And who holds the host's door acts for every fleet on that host.
+  **So fleets of different owners do not share a host.** Binding the rest is item G8a, below.
+- **A station's run is a bearer's word for an hour.** Whoever holds a copy and comes first with a key of their own
+  gets that unit's certificate; the station's own play is then refused, and that refusal is the alarm. A station's
+  certificate can give any active unit of its fleet a new key, so a lost one is struck at once.
+
 | | change | check |
 |---|---|---|
 | G3 | `/security-vault/<fleet>/` under a user of its own, with the signer as the one program that reads it; the CA and the release key move in; the API and the publishing tool hold no key. Fleets exist: every board belongs to one, with its own keys. (A1, A2, A8) | The API's user cannot read the vault; a release signed for fleet A is refused by a board of fleet B. |
@@ -98,6 +111,7 @@ in section 2 has moved to section 1.
 | G6 | The spare: made into `/security-vault-spare`, apart from the ground station; every board carries both public halves. (A7) | An update signed by the spare alone replaces the release key on a test board. |
 | G7 | The shell key and shell certificates: for the listed key of a `service` person, one unit, 8 hours, logged. (H5) | A certificate for unit A opens nothing on unit B, and nothing after its end. |
 | G8 | The register: unit, fleet, both public keys, the kind of zone, vehicle, lifecycle, state. The ground station and the update server serve a board only while it is active. (I3) | A revoked unit is refused at once by both. |
+| G8a | What a host keeps once (the catalog, uploads, distributions, plans, pins, the update server's list of deployments, com's views) is bound to a fleet, or the guide forbids a second owner's fleet on the host and the host refuses to make one. (A2, I3) | An operator of fleet B reads and changes nothing of fleet A on the same host, by any call. |
 | G9 | The vault's log of every signature; refusals from boards are received and shown. (B5) | Each check above leaves its line. |
 
 ### Step 3: the security zone and its engine (theia, colony)
