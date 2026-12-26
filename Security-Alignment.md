@@ -44,7 +44,7 @@ verify key.
 | | gap | rule | where |
 |---|---|---|---|
 | 6 | The firewall service is designed for default-drop and trusts everything that arrives from the VPN; on the board that was looked at it applied no rules (*reported*). com and the diagnostic server listen on every interface by default. | N1, section 7 | theia `system/services/fw`, `services/com`, `services/diag` |
-| 7 | The configuration store has no login. Colony's provisioning sets it to the board only, but the task's own fallback and colony's end-to-end test open it on every interface, and the firewall's own list of open ports names it. Who writes there writes the firewall's rules and the place keys are read from. | N5, B6 | colony `ansible/tasks/etcd.yml`, theia fw |
+| 7 | The configuration store has no login. Colony's provisioning sets it to the board only, but the task's own fallback and colony's end-to-end test open it on every interface, and the firewall's own list of open ports names it. A board provisioned before keeps the port in its stored list until it is provisioned again. Who writes there writes the firewall's rules and the place keys are read from. | N5, B6 | colony `ansible/tasks/etcd.yml`, theia fw |
 | 8 | Diagnostics ask no proof: the server takes any tester, and writing a value is not gated. | N6, H4 | theia `services/diag` |
 | 9 | com's provisioning call carries a private key and a VPN key over the wire. | Z2, P4 | theia com `Provision`, ground-station `enroll/` |
 
