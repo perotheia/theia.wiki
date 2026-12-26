@@ -39,7 +39,7 @@ is listed here until a change closes it, and the line then moves to the first ta
 | | gap | rule | where |
 |---|---|---|---|
 | 6 | The firewall service is designed for default-drop and trusts everything that arrives from the VPN; on the board that was looked at it applied no rules (*reported*). com and the diagnostic server listen on every interface by default. | N1, section 7 | theia `system/services/fw`, `services/com`, `services/diag` |
-| 7 | The configuration store listens on every interface without a login in colony's default, and the firewall's own list of open ports names it. Who writes there writes the firewall's rules and the place keys are read from. | N5, B6 | colony `ansible/tasks/etcd.yml`, theia fw |
+| 7 | The configuration store has no login. Colony's provisioning sets it to the board only, but the task's own fallback and colony's end-to-end test open it on every interface, and the firewall's own list of open ports names it. Who writes there writes the firewall's rules and the place keys are read from. | N5, B6 | colony `ansible/tasks/etcd.yml`, theia fw |
 | 8 | Diagnostics ask no proof: the server takes any tester, and writing a value is not gated. | N6, H4 | theia `services/diag` |
 | 9 | com's provisioning call carries a private key and a VPN key over the wire. | Z2, P4 | theia com `Provision`, ground-station `enroll/` |
 
@@ -59,7 +59,7 @@ is listed here until a change closes it, and the line then moves to the first ta
 | 14 | Three roads install software: the update client's deployments, the second update manager with an unfinished signature check, and colony's packages by shell. | U3, U5 | theia `services/ucm`, colony `orchestrate.yml` |
 | 15 | No trusted time: no guard was found that keeps a board from taking a clock that was set back. | I6 | theia `services/tsync` |
 | 16 | People's certificates last 30 days; nobody proves who they are to the ground station. | I4, H1 | ground-station `routers/pki.py` |
-| 17 | The key that lets a board join the VPN is reusable for 90 days by default; a second way to join reads a key from the configuration store. | P4, B4 | colony, ground-station `vpn.py`, theia `services/nm` |
+| 17 | The ground station makes the key that lets a board join the VPN for one use and an hour, but its lifetime setting has no upper bound; the older enrolment client still defaults to a reusable key of 90 days; a second way to join reads a key from the configuration store. | P4, B4 | ground-station `vpn.py`, `enroll/tailscale_client.py`, theia `services/nm` |
 | 18 | No lifecycle: nothing tells a manufacturing board from a production one; no release step; no register beyond the update server's list and the signer's log. A board certificate lasts 90 days and is renewed by shell. | P5, I3, P12 | all three |
 | 19 | A board accepts another board's certificate as a caller of com's reading calls, and logs and traces need only that. | I2, N3 | theia `com_authz.hpp` |
 
@@ -76,7 +76,7 @@ in section 2 has moved to section 1.
 | G2 | ground station | The web page stops adding a key for whoever reaches it; the people's door asks for a person's certificate. Every door binds to the fleet zone or the host. (N7, H1) | From a machine without a certificate, no call that changes anything succeeds. |
 | T1 | theia | com refuses a board certificate as a caller; logs and traces need `operator`. (I2, N3) | A second board's certificate gets nothing from com. |
 | T2 | theia | The provisioning call that carries a private key goes; its status read stays. (Z2) | The call is not in com's table. |
-| C1 | colony | The configuration store listens on the board only. The VPN key for joining is for one use and one day; the VPN's own shell feature is off. (N5, P4, H7) | Nothing answers on 2379 from another machine; a used key does not join a second board. |
+| C1 | colony, ground station | The configuration store listens on the board only, also where no value is given. The VPN key for joining is for one use and at most one day on every path; the VPN's own shell feature stays off (it is off today). (N5, P4, H7) | Nothing answers on 2379 from another machine; a used key does not join a second board; a lifetime above a day is refused. |
 
 ### Step 2: the security vault (ground station)
 
