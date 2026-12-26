@@ -18,6 +18,7 @@
 - [[Scaffold + Generate (cmd)|Scaffold-and-Generate-Reference]]
 - [[Architecture]]
 - [[Security model|Security-Model]]
+- [[Security alignment|Security-Alignment]]
 - [[Deployment + Serialization|Deployment-Manifest-Generation-and-Serialization]]
 - [[Fleet Deploy (Colony + GS)|Fleet-Deployment-Colony]]
 - [[Updates over the air|Updates-Over-The-Air]]

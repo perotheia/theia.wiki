@@ -49,6 +49,7 @@ venv. The package set and the install steps are in
 | **[[Scaffold-and-Generate-Reference]]** | `theia init` for each kind of repository and the `gen-fc` generators, side by side |
 | **[[Architecture]]** | The runtime, the supervisor, and the FC catalog |
 | **[[Security-Model]]** | What is protected and from whom, the fleet's keys, a board's security zone, identities, provisioning, network zones, updates, people's access |
+| **[[Security-Alignment]]** | What the code keeps of the security model today, what is missing in order of danger, and the work that closes it |
 | **[[Deployment-Manifest-Generation-and-Serialization]]** | The `.art` → manifest → JSON pipeline and its commands |
 | **[[Fleet-Deployment-Colony]]** | The two planes, the roles, colony and the Ground Station flow |
 | **[[Cross-Compiling-for-Other-Boards]]** | The board targets that ship (rpi4, jetson, orin, ai64, …) and how to add one |

@@ -1,0 +1,139 @@
+# Security alignment
+
+What the code keeps of the [[security model|Security-Model]] today, what is missing, and the work that brings
+theia, the ground station and colony in line with it. The gaps are published on purpose: a rule that is not kept
+is listed here until a change closes it, and the line then moves to the first table.
+
+> Read from the code on 26 December 2026 (theia, ground-station and colony at their main branches of that day).
+> Nothing was run for this page. A line marked *reported* comes from a report on a running board and was not
+> measured again.
+
+## 1. What already keeps a rule
+
+| rule | what is there | where |
+|---|---|---|
+| Z2 | Enrolment makes the board's key on the board and sends only a request that proves it. | colony `ansible/tasks/pki-enroll.yml` |
+| A3 (part) | The signer writes a certificate's subject itself and checks the request's own signature and the key's strength. | ground-station `api/gs_api/routers/pki.py` |
+| N3 | com on a deployed board serves mutual TLS or does not start; one table gives every call its role; debugging calls are off; a key service that does not answer means refusal, never plain text. | theia `services/com/impl/com_tls.hpp`, `com_authz.hpp` |
+| U1 (part) | A board that colony provisions always has a key to verify updates with; a provisioning without one is refused. | colony `ansible/tasks/mender-client-common.yml` |
+| Z1 | The release tools refuse a payload that carries a private key. | ground-station `tools/swp-publish.sh`, theia's release step |
+| N2 | The VPN's rules: a board reaches the ground station and no other board. | colony `docs/tailscale-fleet-policy.hujson` |
+| Z3 (base) | The key service knows keys by slot and can serve com a key that com never sees. | theia `services/crypto`, com's engine mode |
+| U, 5th condition | A health gate and the way back after a failed update. | theia `platform/runtime/ota` |
+| H2 | An operator's key is made on the operator's own machine. | ground-station `tools/operator-cert.sh` |
+
+## 2. What is missing, most dangerous first
+
+**Reaches every board of a fleet from the network**
+
+| | gap | rule | where |
+|---|---|---|---|
+| 1 | The release key is a plain file that the publishing tool reads. There is no vault, no signer in front of the key, no person's signature behind a release, no spare. | A2, A4, A7, U1 | ground-station `tools/swp-publish.sh` |
+| 2 | The web page adds the API key to every call it passes on: whoever reaches that port may deploy. One shared key stands for every caller. | N7, H1 | ground-station `web/`, `api/gs_api/auth.py` |
+| 3 | The signer gives any role to any holder of that key, the ground station's own role included; with such a certificate com's provisioning call rewrites a board's identity. | A3 | ground-station `routers/pki.py`, theia com `Provision` |
+| 4 | The CA lies in the API's own directory and is made at first use. There are no fleets: one CA and one release key for all boards. | A1, A2 | ground-station `routers/pki.py` |
+| 5 | Colony's shell key is on every board for good, with root. | H5, H6 | colony `ansible/` |
+
+**Reaches one board from a network it is on**
+
+| | gap | rule | where |
+|---|---|---|---|
+| 6 | The firewall service is designed for default-drop and trusts everything that arrives from the VPN; on the board that was looked at it applied no rules (*reported*). com and the diagnostic server listen on every interface by default. | N1, section 7 | theia `system/services/fw`, `services/com`, `services/diag` |
+| 7 | The configuration store listens on every interface without a login in colony's default, and the firewall's own list of open ports names it. Who writes there writes the firewall's rules and the place keys are read from. | N5, B6 | colony `ansible/tasks/etcd.yml`, theia fw |
+| 8 | Diagnostics ask no proof: the server takes any tester, and writing a value is not gated. | N6, H4 | theia `services/diag` |
+| 9 | com's provisioning call carries a private key and a VPN key over the wire. | Z2, P4 | theia com `Provision`, ground-station `enroll/` |
+
+**Needs a foothold on the board, or the board in hand**
+
+| | gap | rule | where |
+|---|---|---|---|
+| 10 | The message bus tells no caller from another, and the key service offers signing with a board's key on it. Every child of the supervisor runs as one user. A bus on a vehicle's Ethernet has no key. | Z3, B1, B3, N4 | theia `services/crypto`, the supervisor, colony `tasks/tipc-bearer.yml` |
+| 11 | com reads the board's key as a file that a group can read; the mode in which com never sees the key exists and is not the one a deployed board uses. | Z3 | theia `platform/runtime/ota/theia-run.sh` |
+| 12 | There is no `/security-zone`, no security engine and no platform trust interface: keys are files in several places, and the hardware provider is a stub. | section 4 | theia `services/crypto/impl` |
+
+**No protection against time and going back**
+
+| | gap | rule | where |
+|---|---|---|---|
+| 13 | No floor: an older signed release with a known hole installs. | U4 | theia `platform/runtime/ota` |
+| 14 | Three roads install software: the update client's deployments, the second update manager with an unfinished signature check, and colony's packages by shell. | U3, U5 | theia `services/ucm`, colony `orchestrate.yml` |
+| 15 | No trusted time: no guard was found that keeps a board from taking a clock that was set back. | I6 | theia `services/tsync` |
+| 16 | People's certificates last 30 days; nobody proves who they are to the ground station. | I4, H1 | ground-station `routers/pki.py` |
+| 17 | The key that lets a board join the VPN is reusable for 90 days by default; a second way to join reads a key from the configuration store. | P4, B4 | colony, ground-station `vpn.py`, theia `services/nm` |
+| 18 | No lifecycle: nothing tells a manufacturing board from a production one; no release step; no register beyond the update server's list and the signer's log. A board certificate lasts 90 days and is renewed by shell. | P5, I3, P12 | all three |
+| 19 | A board accepts another board's certificate as a caller of com's reading calls, and logs and traces need only that. | I2, N3 | theia `com_authz.hpp` |
+
+## 3. The work, in the order to do it
+
+Each item names its rule, what changes and how it is checked. An item is done when its check passes and its line
+in section 2 has moved to section 1.
+
+### Step 1: close what reaches every board (small changes)
+
+| | where | change | check |
+|---|---|---|---|
+| G1 | ground station | The signer gives `rig` to a station only and never `gs` or `station` over the network; those two are made at the host. (A3) | A call with the API key that asks for `gs` is refused. |
+| G2 | ground station | The web page stops adding a key for whoever reaches it; the people's door asks for a person's certificate. Every door binds to the fleet zone or the host. (N7, H1) | From a machine without a certificate, no call that changes anything succeeds. |
+| T1 | theia | com refuses a board certificate as a caller; logs and traces need `operator`. (I2, N3) | A second board's certificate gets nothing from com. |
+| T2 | theia | The provisioning call that carries a private key goes; its status read stays. (Z2) | The call is not in com's table. |
+| C1 | colony | The configuration store listens on the board only. The VPN key for joining is for one use and one day; the VPN's own shell feature is off. (N5, P4, H7) | Nothing answers on 2379 from another machine; a used key does not join a second board. |
+
+### Step 2: the security vault (ground station)
+
+| | change | check |
+|---|---|---|
+| G3 | `/security-vault/<fleet>/` under a user of its own, with the signer as the one program that reads it; the CA and the release key move in; the API and the publishing tool hold no key. Fleets exist: every board belongs to one, with its own keys. (A1, A2, A8) | The API's user cannot read the vault; a release signed for fleet A is refused by a board of fleet B. |
+| G4 | `people`: the fleet owner lists a person's public key and roles at the host. The signer gives a listed key a short certificate (7 days; `service` 1 day). (A9, H1, H2, I4) | A key that is not listed gets nothing; a listed one gets only its roles. |
+| G5 | A release is signed for a person with the role `release` who signs its checksum with their own key. (A4, U1, U2) | A request without that signature is refused, also from the ground station's own services. |
+| G6 | The spare: made into `/security-vault-spare`, apart from the ground station; every board carries both public halves. (A7) | An update signed by the spare alone replaces the release key on a test board. |
+| G7 | The shell key and shell certificates: for the listed key of a `service` person, one unit, 8 hours, logged. (H5) | A certificate for unit A opens nothing on unit B, and nothing after its end. |
+| G8 | The register: unit, fleet, both public keys, the kind of zone, vehicle, lifecycle, state. The ground station and the update server serve a board only while it is active. (I3) | A revoked unit is refused at once by both. |
+| G9 | The vault's log of every signature; refusals from boards are received and shown. (B5) | Each check above leaves its line. |
+
+### Step 3: the security zone and its engine (theia, colony)
+
+| | where | change | check |
+|---|---|---|---|
+| T3 | theia | `/security-zone` with its layout; the platform trust interface (identity, kind of zone, lifecycle, service mode, floor, trusted time); an emulated backend on SoftHSM2 with one store per principal. (section 4, Z8, Z9) | The first scenario below runs on a board without hardware. |
+| T4 | theia | The key service's software provider gives way to PKCS#11; private-key operations leave the message bus for a Unix socket that checks the caller's user; a deployed board's com never reads a key file. (Z3) | A process of another user is refused a key; no key file is readable by a group. |
+| C2 | colony | Enrolment as the model's transaction: the board makes its keys in the engine, the station asks the signer as a station, the record is written, the unit is entered in the register and authorized at the update server; `trust/` comes from the fleet, not from a store at enrolment. (P1 to P4) | A board is served after enrolment with nobody accepting it by hand. |
+| T5, C3 | theia, colony | Lifecycle: manufacturing, production, service mode, retired. Release to production removes colony's shell key and the debugging switches and is checked; after it a board changes by signed update only. Renewal at a service station. (P5, P12, P13, H6) | On a production board colony's key opens nothing; a renewal works only in service mode. |
+
+### Step 4: networks, diagnostics, the bus (theia)
+
+| | change | check |
+|---|---|---|
+| T6 | The firewall applies default-drop with the five zones; the VPN is a zone with its own short list; com, diagnostics and every other service bind to the zone they serve. (section 7, N1) | A scan from the public zone finds nothing; from the VPN only com. |
+| T7 | The configuration store on a Unix socket of the platform's group; no secret in it; no value in it that names a program, a key, a check to skip or a public port. (N5, B4, B6) | The audit of every configuration field is written down and empty of such values. |
+| T8 | Diagnostics on the cable and vehicle zones; certificate authentication (0x29) for the role `service`; anything that changes needs it and service mode. (N6, H4) | A tester without a certificate reads identification and nothing else. |
+| T9 | Only the platform's users open the bus; a bearer on a network needs the bus key; the supervisor starts applications as another user. (B1, B3, N4) | A process of an application user cannot open the bus; a foreign device on the vehicle's Ethernet is not on it. |
+
+### Step 5: updates, time, events (theia)
+
+| | change | check |
+|---|---|---|
+| T10 | One admission: every road installs only what the update client verified against `trust/release/`; the second update manager admits nothing else; no package by shell on a production board. (U3, U5) | Each road refuses an unsigned package. |
+| T11 | The security version in every release and the floor in the engine. (U4) | A release below the floor is refused; a failed update still goes back. |
+| T12 | Trusted time. (I6) | A board with its clock set back refuses a certificate that ran out. |
+| T13 | Refusals as events that reach the ground station. (B5) | Each refusal above is seen there. |
+
+## 4. The first scenario
+
+It is the acceptance of steps 2 and 3 together, on a board without hardware (a Raspberry Pi or a virtual machine).
+
+1. The board is flashed with an image of a development fleet: the emulated engine, the update client, the fleet's
+   public keys in `trust/`, lifecycle `manufacturing`, no key.
+2. On the cable the station starts the enrolment.
+3. The board makes its `device`, `update` and `host` keys inside the engine.
+4. The public halves and the certificate request go to the station; the station asks the fleet's vault; the board
+   certificate comes back.
+5. The station enters the unit in the register as emulated and authorizes its update client.
+6. The board is released: the station's access is closed, the lifecycle is `production`.
+7. The update client reaches the update server with its key in the engine and is served with nobody accepting it
+   by hand.
+8. A signed update installs. An unsigned one, one of another fleet and one below the floor are each refused, with
+   the reason reported.
+9. After the update and a restart the unit id, the keys, the certificates and the floor are what they were.
+
+To be qualified before a step relies on it, not assumed: that the update client in use authenticates with a key
+behind PKCS#11, and with which algorithm; that the shell server takes its host key from there.

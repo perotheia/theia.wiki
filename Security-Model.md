@@ -7,9 +7,9 @@ whom and by which key. It covers the three parts of a fleet: the software on a b
 [ground station's setup](https://github.com/perotheia/ground-station/wiki/Setup)). Where one of them disagrees with
 this page, this page is the rule and the other page is to be mended.
 
-> Version 0.2, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
-> rule today: the review of the code against these rules is kept in the project's records, and a rule that is
-> not yet kept is work to do, not a reason to change the rule.
+> Version 0.3, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
+> rule today: what the code keeps and what is missing is on the page [[Security alignment|Security-Alignment]],
+> and a rule that is not yet kept is work to do, not a reason to change the rule.
 
 A product built on Perotheia adds its own people and data: who owns the vehicle, which personal data is kept. It
 does so in its own document, by reference to this one. It may add rules; it may not remove one.
@@ -27,6 +27,7 @@ Two places hold keys, and they have names:
 | | where | holds |
 |---|---|---|
 | the **security vault** | on the ground station, `/security-vault` | each fleet's own private keys |
+| the **spare vault** | apart from the ground station, `/security-vault-spare` | each fleet's spare key |
 | the **security zone** | on every board, `/security-zone` | that board's own private keys and the fleet's public ones |
 
 ## 1. What is protected, and from whom
@@ -80,7 +81,7 @@ fleet. A fleet's private keys live in the ground station's **security vault**.
   <fleet>/ca                        the fleet's certificate authority
   <fleet>/release                   the fleet's signing key for updates
   <fleet>/shell                     the key that signs shell certificates
-  <fleet>/people                    the people of the fleet: name, roles, each one's own public key
+  <fleet>/people                    the people of the fleet: name, roles, each one's own public key (their shell key)
   <fleet>/log                       every signature the vault gave: what, for whom, when
 ```
 
@@ -100,7 +101,7 @@ page, the API, the update server and the fleet tools ask the signer, and the sig
 | a person of the fleet | the key listed for them in `people` | their own short certificate, with the roles listed for them and no other |
 | a person with the role `release` | their certificate, and their own signature over the artifact's checksum | the release key's signature on that artifact |
 | a person with the role `service` | their certificate, a maintenance request naming one unit | a shell certificate for that unit (H5) |
-| the vault's keeper, at the host itself | being at the host | a new fleet; the ground station's and the stations' certificates; a change to `people` |
+| the fleet owner, at the host itself | being at the host | a new fleet; the ground station's and the stations' certificates; a change to `people` |
 
 - **A1.** A fleet's keys are its own. What one fleet's keys sign, a board of another fleet refuses. A development
   fleet and a production fleet are two fleets.
@@ -116,14 +117,19 @@ page, the API, the update server and the fleet tools ask the signer, and the sig
 - **A6.** A key or a certificate that has fallen is struck by an update that a release key signs: it replaces
   the file in `trust/` or adds a serial to `trust/revoked`, and a board refuses what is struck. No service of the
   ground station strikes or restores anything on a board by itself.
-- **A7.** **The spare.** Every board trusts two release keys: the working one in the vault, and a spare whose
-  private half was made away from the ground station and is kept on a medium in a safe. If the vault falls, the
-  spare signs the update that replaces the CA, the release key and the shell key on every board. It is the one
-  key of a fleet that is not in the vault, and the reason a fallen vault does not end the fleet.
+- **A7.** **The spare.** Every board trusts two release keys: the working one in the vault, and a spare. The
+  spare's private half is made and kept in the **spare vault**, `/security-vault-spare`: a store apart from the
+  ground station, on a medium that the fleet owner attaches only for the recovery and keeps locked away
+  otherwise. If the vault falls, the spare signs the update that replaces the CA, the release key and the shell
+  key on every board. It is the one key of a fleet that is not in the vault, and the reason a fallen vault does
+  not end the fleet. A spare that lies beside the vault on the same running host falls with it.
 - **A8.** The vault is **emulated by a directory** until the ground station has the hardware (a hardware
   security module): the same signer, the same rules, a weaker promise. Whoever is root on the ground station's
   host (T10) has an emulated vault's keys; with hardware they could sign while they hold the host, and not take
   a key away. A production fleet's vault is not on a machine that developers use.
+- **A9.** **The fleet owner keeps the vault.** Each fleet has an owner: a rental company for its cars, for
+  example, or the representative who maintains a person's own car. The owner makes the fleet, lists its people
+  and their keys, and holds the spare. Nobody else changes `people`, and the ground station's services cannot.
 
 ## 4. The security zone of a board and its engine
 
@@ -225,10 +231,10 @@ people who work on it have their own.
 | **update client** | the unit id with the `update` key, authorized at the update server before the first contact | the provisioning station's record | the board's life | the register (I3) |
 | **release** | a signature by a release key | the vault, for a person with the role `release` | the release's life | the floor (U4), or removing the key (A6) |
 | **service on the board** | an operating system user (section 9) | the image | the image's life | an update |
-| **person** | a key of their own, listed in the vault with their roles: `operator`, `service`, `release` | the vault's keeper | until the keeper removes it | removing it from `people` |
+| **person** | a key of their own, listed in the vault with their roles: `operator`, `service`, `release` | the fleet owner | until the owner removes it | removing it from `people` |
 | **a person's certificate** | the person's name and roles, for that key | the vault | at most 7 days; `service` at most 1 day | running out |
 | **shell** | a shell certificate for one person and one unit | the vault, on a maintenance request | at most 8 hours | running out |
-| **ground station's services**, **stations** | certificates with the roles `gs` and `station` | the vault's keeper, at the host | 90 days, renewed at the host | replacing them |
+| **ground station's services**, **stations** | certificates with the roles `gs` and `station` | the fleet owner, at the host | 90 days, renewed at the host | replacing them |
 | **owner or user of the vehicle** | defined by the product | the product | the product's rule | the product's rule |
 
 - **I1.** The vehicle id is an entry in a list, not a proof. Nothing is allowed because a caller names a vehicle
@@ -420,8 +426,8 @@ A board installs an update only when **all** of these hold, and it checks them i
 
 ## 10. People
 
-- **H1.** A person is known to a fleet by a key of their own, which the vault's keeper lists with the person's
-  roles. Being on the VPN proves nothing (N1), and there is no password that opens the ground station.
+- **H1.** A person is known to a fleet by a key of their own, which the fleet owner lists in the vault with the
+  person's roles (A9). Being on the VPN proves nothing (N1), and there is no password that opens the ground station.
 - **H2.** A listed person receives a short certificate for that key and those roles (A3, I4). The key was made on
   the person's machine or token and never leaves it. The vault's log says who received what, and when.
 - **H3.** **Maintenance is diagnostics, not a shell.** What a technician needs is offered as diagnostic services
@@ -431,11 +437,11 @@ A board installs an update only when **all** of these hold, and it checks them i
   service mode (P13).
 - **H5.** **A shell is the exception.** A production board accepts no password and holds no installed shell key.
   In service mode it accepts a shell certificate that names this unit, signed by the key in `trust/shell-ca.pub`,
-  at most 8 hours long, on the cable zone. The vault issues each one on a maintenance request, to a named person
-  with the role `service`, and logs it; a fleet may ask for a second person's consent. No installed key opens
-  every board.
+  at most 8 hours long, on the cable zone. The vault issues each one on a maintenance request, for the public
+  key that it lists for a person with the role `service`, and logs it; no second person's consent is needed. No
+  installed key opens every board.
 - **H6.** The fleet tools' shell access (colony's) is a manufacturing and development tool. On a production board
-  its key is gone (P5) and its work is done by updates (U3).
+  its key is gone (P5): a production board changes by signed update only (U3).
 - **H7.** There is no other remote hand. The update system's remote terminal, file transfer and port forwarding,
   and the VPN's own shell feature, are not in a production image.
 
@@ -457,7 +463,7 @@ A board installs an update only when **all** of these hold, and it checks them i
 | an application on a board (T4) | that application's rights | B1, B3, Z3 |
 | a service of the ground station, or the update server (T6) | choice among genuine releases; operation of boards through com, within com's table; no signature, no shell, no code of its own | A2, A3, A4, U1, U4, U8, H7, B6 |
 | a build machine (T7) | a bad build that nobody signed for | U1, U2 |
-| a person's key (T8) | that person's roles until the keeper removes the key and the last certificate runs out | I4, H2, H5 |
+| a person's key (T8) | that person's roles until the fleet owner removes the key and the last certificate runs out | I4, H2, H5 |
 | a station (T8) | certificates for false boards, which the register must still admit | A3, I3, P2 |
 | the VPN's membership (T9) | closed doors | N1, N3 |
 | the vault (T10) | the fleet, until the spare's update replaces its keys on every board | A7; and with hardware, no key to carry away (A8) |
