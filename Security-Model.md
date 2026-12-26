@@ -7,7 +7,7 @@ whom and by which key. It covers the three parts of a fleet: the software on a b
 [ground station's setup](https://github.com/perotheia/ground-station/wiki/Setup)). Where one of them disagrees with
 this page, this page is the rule and the other page is to be mended.
 
-> Version 0.6, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
+> Version 0.7, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
 > rule today: what the code keeps and what is missing is on the page [[Security alignment|Security-Alignment]],
 > and a rule that is not yet kept is work to do, not a reason to change the rule.
 
@@ -107,7 +107,9 @@ page, the API, the update server and the fleet tools ask the signer, and the sig
   fleet and a production fleet are two fleets.
 - **A2.** A fleet's private keys exist in the vault and nowhere else: not in the ground station's other services,
   not on a build machine, not on a station, not on a board. The spare is the one exception (A7).
-- **A3.** The signer gives each caller its own kind and nothing else (the table above). A station cannot obtain a
+- **A3.** The signer gives each caller its own kind and nothing else (the table above). It decides by what
+  the caller itself proves, never by which service carried the request; a service or a station may renew its
+  own certificate with the one it holds, while that one is not struck. A station cannot obtain a
   person's certificate; a service of the ground station cannot obtain a release signature; nobody obtains a
   certificate for a role that `people` does not list for them.
 - **A4.** A release is signed because a person with the role `release` signed for it with their own key. The
