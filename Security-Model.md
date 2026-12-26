@@ -7,7 +7,7 @@ whom and by which key. It covers the three parts of a fleet: the software on a b
 [ground station's setup](https://github.com/perotheia/ground-station/wiki/Setup)). Where one of them disagrees with
 this page, this page is the rule and the other page is to be mended.
 
-> Version 0.1, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
+> Version 0.2, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
 > rule today: the review of the code against these rules is kept in the project's records, and a rule that is
 > not yet kept is work to do, not a reason to change the rule.
 
@@ -18,8 +18,16 @@ The rules are numbered (A = authorities, Z = security zone, I = identities, P = 
 U = updates, B = on the board, H = people) so that a review can name the rule a mechanism keeps or breaks.
 
 Words used here: a **board** is one computer (a "rig" in the fleet tools). A **vehicle** is one board, or several
-that share a bus. A **fleet** is every vehicle under one root key. The **ground station** manages a fleet. The
-**provisioning station** gives a new board its identity. The **release station** signs software.
+that share a bus. A **fleet** is a group of vehicles under one set of keys. The **ground station** manages one
+fleet or several. A **station** is a machine that works on boards over a cable: the provisioning station gives a
+new board its identity, a service station renews it.
+
+Two places hold keys, and they have names:
+
+| | where | holds |
+|---|---|---|
+| the **security vault** | on the ground station, `/security-vault` | each fleet's own private keys |
+| the **security zone** | on every board, `/security-zone` | that board's own private keys and the fleet's public ones |
 
 ## 1. What is protected, and from whom
 
@@ -28,7 +36,7 @@ that share a bus. A **fleet** is every vehicle under one root key. The **ground 
 | what the vehicle does at software's command | someone else moves, heats, unlocks or stops something |
 | the software a board runs | the board does what an attacker wrote |
 | a board's keys | someone else is that board to the fleet |
-| the fleet's keys and its ground station | someone else is the fleet to every board |
+| a fleet's keys | someone else is the fleet to every board of it |
 | what a board stores (configuration, logs, a product's personal data) | it is read or changed by the wrong party |
 | the board's ability to work and to be updated | a bad update or a lock-out takes the vehicle out of use |
 
@@ -41,18 +49,20 @@ Who is assumed to try:
 | T3 | someone who holds the board or its storage | every byte on it, at leisure |
 | T4 | an application on the board that has been taken over | whatever that process may do |
 | T5 | another board of the fleet that has been taken over | that board's keys and network place |
-| T6 | whoever takes over the ground station or its network | every online function of the fleet |
+| T6 | whoever takes over a service of the ground station (its web page, its API, the update server) or its network | every online function of the fleet |
 | T7 | whoever takes over a build machine | the content of a build |
 | T8 | a person with a rightful access that leaked or is misused (operator, technician, factory worker) | that person's credentials |
 | T9 | the provider of the VPN | who is a member of the VPN |
+| T10 | whoever becomes root on the ground station's host | the vault |
 
-Not promised: a board without a hardware root of trust does not keep its keys from T3 (section 4 says what it
-keeps instead). Jamming and other denial of the radio are outside this model.
+Not promised: an emulated zone does not keep a board's keys from T3, and an emulated vault does not keep a
+fleet's keys from T10 (sections 3 and 4 say what holds instead, and what hardware adds). Jamming and other denial
+of the radio are outside this model.
 
 ## 2. Five principles
 
 1. **Authorities are separate.** Who says that software is genuine, who says which vehicle gets it, who says that
-   a board is genuine and who lets a person in are four different keys in four different places.
+   a board is genuine and who lets a person in are four decisions, taken by four parties with four keys.
 2. **One key, one purpose, one holder.** A private key is made where it is used and never leaves that place.
 3. **A network is never an identity.** Nothing is allowed because of where it came from. A VPN, a cable or the
    loopback interface decide what can be reached, never what may be done.
@@ -60,90 +70,147 @@ keeps instead). Jamming and other denial of the radio are outside this model.
    exists in a production board.
 5. **One part will fall.** Each part is built so that its fall costs that part, not the fleet (section 11).
 
-## 3. The fleet's authorities and their keys
+## 3. Fleets, the security vault and a fleet's keys
+
+The ground station groups boards into **fleets**. Each fleet has its own keys, and a board belongs to exactly one
+fleet. A fleet's private keys live in the ground station's **security vault**.
 
 ```
- fleet root (offline) ───────┬── device issuer (provisioning station) ── board certificates
-                             └── operations issuer (ground station) ──── ground station, stations, people
-
- release key + its spare (release station, offline) ── every update a board installs
- shell key (release station, offline) ──────────────── the rare certificate that opens a shell on one board
+/security-vault/                    owned by the vault's own user; no other service of the ground station reads it
+  <fleet>/ca                        the fleet's certificate authority
+  <fleet>/release                   the fleet's signing key for updates
+  <fleet>/shell                     the key that signs shell certificates
+  <fleet>/people                    the people of the fleet: name, roles, each one's own public key
+  <fleet>/log                       every signature the vault gave: what, for whom, when
 ```
 
-| authority | its private key lives | it signs | relied on by | if it is stolen |
-|---|---|---|---|---|
-| **fleet root** | offline, in no machine that is on a network | the two issuers' certificates | every board and every tool of the fleet | the fleet is rebuilt; this is why it is offline |
-| **device issuer** | on the provisioning station | board certificates, nothing else | the ground station | false boards can be made; they still need a place in the fleet's register to be served (I3), and they sign no software and open no board |
-| **operations issuer** | on the ground station | the ground station's and the stations' certificates, people's certificates | every board | boards can be operated through com, within com's table, until the issuer is struck (A6); no shell opens (H5) and no software of the attacker's is installed (U1) |
-| **release key** and its spare | on the release station; the spare in a safe | update artifacts, whole images and parts alike | every board | the worst case, with the root: what it signs a board runs. The spare signs the update that removes it (U7) |
-| **shell key** | on the release station, never on the ground station | shell certificates (H5) | every board | a shell on any board the thief can reach, until an update removes the key |
+| key | signs | a board holds its public half as | if it is stolen |
+|---|---|---|---|
+| **fleet CA** | certificates: boards, stations, the ground station's services, people | `trust/fleet-ca.crt` | false boards, false people; struck and replaced by an update (A6) |
+| **release key** | every update a board installs, whole images and parts alike | `trust/release/` | what it signs a board runs; the spare removes it (A7) |
+| **shell key** | the rare certificate that opens a shell on one board (H5) | `trust/shell-ca.pub` | a shell on any board the thief can reach, until an update removes the key |
+| **spare release key** | the update that replaces any of the three | `trust/release/`, beside the working key | it is not in the vault (A7) |
 
-- **A1.** A fleet has exactly one root. A board belongs to one fleet. A development fleet and a production fleet
-  are two fleets: two roots, two release keys. What one signs, the other refuses.
-- **A2.** The root key, the release keys and the shell key are never on the ground station, on a build machine
-  or on a provisioning station. In a small fleet the two issuers may share a host; these may not.
-- **A3.** An issuer signs only its own kind. The device issuer signs the role `rig` and no other. The operations
-  issuer never signs the role `rig`. A relying party checks the issuer as well as the role: a board certificate
-  that comes from the operations issuer, or a person's certificate from the device issuer, is refused.
-- **A4.** The ground station decides which vehicle gets which release. It cannot make a release (U1).
-- **A5.** A board pins the fleet root, never a single server's certificate. The update server's and the ground
-  station's TLS certificates come from the operations issuer and can be replaced without touching a board.
-- **A6.** An issuer or a certificate that has fallen is struck by an update that a release key signs: it adds
-  the serial to `trust/revoked`, and a board refuses what is listed there. The ground station cannot strike or
-  restore anything on a board by itself.
+The vault is one program, the **signer**, and its files. Nothing else on the ground station holds a key: the web
+page, the API, the update server and the fleet tools ask the signer, and the signer decides by who asks.
 
-## 4. The security zone of a board
+| who asks the signer | proves itself by | may receive |
+|---|---|---|
+| a provisioning or service station | its `station` certificate | a board certificate, for a unit on the production list (P3) or one in the register (P12), role `rig` only |
+| a person of the fleet | the key listed for them in `people` | their own short certificate, with the roles listed for them and no other |
+| a person with the role `release` | their certificate, and their own signature over the artifact's checksum | the release key's signature on that artifact |
+| a person with the role `service` | their certificate, a maintenance request naming one unit | a shell certificate for that unit (H5) |
+| the vault's keeper, at the host itself | being at the host | a new fleet; the ground station's and the stations' certificates; a change to `people` |
+
+- **A1.** A fleet's keys are its own. What one fleet's keys sign, a board of another fleet refuses. A development
+  fleet and a production fleet are two fleets.
+- **A2.** A fleet's private keys exist in the vault and nowhere else: not in the ground station's other services,
+  not on a build machine, not on a station, not on a board. The spare is the one exception (A7).
+- **A3.** The signer gives each caller its own kind and nothing else (the table above). A station cannot obtain a
+  person's certificate; a service of the ground station cannot obtain a release signature; nobody obtains a
+  certificate for a role that `people` does not list for them.
+- **A4.** A release is signed because a person with the role `release` signed for it with their own key. The
+  ground station's services decide which vehicle gets which release; they cannot make one (U1).
+- **A5.** A board pins the fleet CA, never a single server's certificate. The update server's and the ground
+  station's TLS certificates come from the CA and are replaced without touching a board.
+- **A6.** A key or a certificate that has fallen is struck by an update that a release key signs: it replaces
+  the file in `trust/` or adds a serial to `trust/revoked`, and a board refuses what is struck. No service of the
+  ground station strikes or restores anything on a board by itself.
+- **A7.** **The spare.** Every board trusts two release keys: the working one in the vault, and a spare whose
+  private half was made away from the ground station and is kept on a medium in a safe. If the vault falls, the
+  spare signs the update that replaces the CA, the release key and the shell key on every board. It is the one
+  key of a fleet that is not in the vault, and the reason a fallen vault does not end the fleet.
+- **A8.** The vault is **emulated by a directory** until the ground station has the hardware (a hardware
+  security module): the same signer, the same rules, a weaker promise. Whoever is root on the ground station's
+  host (T10) has an emulated vault's keys; with hardware they could sign while they hold the host, and not take
+  a key away. A production fleet's vault is not on a machine that developers use.
+
+## 4. The security zone of a board and its engine
 
 The **security zone** is the place on a board that holds its private keys, the fleet's public keys that it
-trusts, and its security state; and the one piece of code that may touch the private keys. On a board with the
-hardware for it (a TPM, a secure element, a keystore in a trusted execution environment) the zone is that
-hardware. On a board without it, the zone is **emulated by a directory, `/security-zone`**: the same slots, the
-same interface, a weaker promise.
+trusts, and its security state. It is reached through one interface, the **security engine**, whatever stands
+behind it. On a board with the hardware (a secure element, a TPM, a keystore in a trusted execution environment)
+the zone is that hardware. On a board without it, such as a Raspberry Pi, the zone is **emulated by a directory,
+`/security-zone`**: the same engine, the same keys, the same policies, a weaker promise.
 
 ```
 /security-zone/                its own partition where the board has partitions; no update carries it
   id/unit                      the board's unit id                              public
-  id/lifecycle                 manufacturing | production | retired             written by root only
-  keys/<slot>.key              private keys, one file per slot                  owner per the table below, mode 0600
-  certs/<slot>.crt             the certificates that go with them               public
-  trust/fleet-root.crt         the fleet root                                   root-owned, read-only
-  trust/release/*.pem          the release key and its spare (public halves)    root-owned, read-only
+  id/lifecycle                 manufacturing | production | retired             changed through the engine only
+  tokens/<principal>/          the emulated engine's key store, one per user that may hold keys
+  certs/<key>.crt              the certificates that go with the keys           public
+  trust/fleet-ca.crt           the fleet's CA                                   root-owned, read-only
+  trust/release/*.pem          the release key and the spare (public halves)    root-owned, read-only
   trust/shell-ca.pub           the key that signs shell certificates (public)   root-owned, read-only
-  trust/revoked                serials of issuers and certificates to refuse    root-owned, read-only
-  state/floor                  the lowest security version an update may have   written by the update client only
-  state/time                   the latest time the board has known to be true   written by the time service only
+  trust/revoked                serials of certificates to refuse                root-owned, read-only
+  state/                       the engine's counters and its trusted time       changed through the engine only
 ```
 
-| slot | key | made | used by, and by nobody else |
-|---|---|---|---|
-| `device` | the board's own key (EC P-256) | at enrolment, on the board | the key service, for com's TLS |
-| `update` | the update client's key | at enrolment, on the board | the update client |
-| `host` | the shell server's host key | at enrolment, on the board | the shell server |
-| `vpn` | the VPN client's node key | when the board joins the VPN | the VPN client |
-| `bus` | the vehicle's bus key (only with more than one board) | at vehicle assembly | the kernel's TIPC encryption |
-| product slots | whatever a product declares, such as an owner's credentials | by the product's procedure | the key service, for the one user the product names |
+### 4.1 The engine's interface
+
+Programs use standard interfaces for keys and cryptography. Perotheia defines only what those standards do not
+cover.
+
+| group | what a caller can do | interface |
+|---|---|---|
+| keys | make a key inside the zone, read its public half and its policy, list, destroy; no call returns a private key | PKCS#11 |
+| operations | sign, verify, encrypt, decrypt, agree on a secret, compute a MAC, draw random numbers | PKCS#11, and OpenSSL through its provider |
+| protected storage | keep a small secret that is not a key (a token, a passphrase) for one principal; read it back as that principal; delete it | PKCS#11 data objects |
+| identity | the unit id, what the zone can do and of which kind it is (hardware or emulated), the lifecycle state, the certificate chain | the platform trust interface |
+| integrity | whether the start was verified, the measurements of it, a signed answer to a challenge (attestation), the security version | the platform trust interface |
+| no way down | read a counter that only rises; read and raise the lowest security version an update may have | the platform trust interface |
+| lifecycle | begin and end provisioning, enter and leave service mode, retire | the platform trust interface |
+
+- **Z8.** The platform trust interface is small and the same on every backend. Its calls that change something
+  (lifecycle, raising a floor, destroying a key) are for root's named programs only, and each transition out of
+  `production` needs an authorization signed in the vault: an ordinary program cannot ask for it at all.
+- **Z9.** The zone says of which kind it is, and the register records it (I3). A fleet decides which kinds it
+  admits; a production fleet admits no emulated zone. An emulated zone answers an attestation truthfully: "emulated".
+
+### 4.2 The keys and their policies
+
+A key is more than its bits: its policy says who may do what with it, and the engine enforces the policy.
+
+| key | algorithm | made | may leave | operation | the one principal that may use it |
+|---|---|---|---|---|---|
+| `device` | EC P-256 | in the zone, at enrolment | never | sign | the key service, for com's TLS |
+| `update` | EC P-256, as far as the update client supports it | in the zone, at enrolment | never | sign | the update client |
+| `host` | as the shell server supports | in the zone, at enrolment | never | sign | the shell server |
+| `vpn` | the VPN's own | by the VPN client, when the board joins | never | the VPN's own | the VPN client |
+| `bus` | the kernel's (only with more than one board) | at vehicle assembly, brought sealed for this board | never again | encrypt the bus | the kernel's TIPC encryption |
+| product keys and secrets | as declared | by the product's procedure | per its policy | per its policy | the one user the product names |
 
 - **Z1.** Nothing of the zone is ever in an image, an update, a backup, a log, a trace or the configuration store.
   A build and a release tool refuse a payload that carries a private key.
 - **Z2.** A private key is made inside the zone, by the board. No interface gives one back. The exception for a
   board that cannot be reached at enrolment is P6.
-- **Z3.** A key is used through the key service, by slot. The key service decides from the caller's operating
-  system user (the peer credentials of a Unix socket) which slot the caller may use and for what. Operations with
-  a private key are not offered on the message bus, where a caller cannot be told from another.
+- **Z3.** That a program may use one key never means that it may use another. The engine tells callers apart by
+  their operating system user. Platform services reach their keys through the **key service** (the crypto
+  cluster: its slots are the engine's keys); root's own programs (the update client, the shell server) reach
+  theirs through PKCS#11 directly. Operations with a private key are not offered on the message bus, where one
+  caller cannot be told from another.
 - **Z4.** The public keys in `trust/` need no secrecy. They need to be the right ones: only root writes them, and
   after manufacturing only an update signed by a release key replaces them.
 - **Z5.** The zone outlives every update and every way back from one. A reset to factory state keeps `id/`,
-  the platform's slots and `trust/`, and erases the product slots. Retiring a board erases every key.
+  the platform's keys and `trust/`, and destroys the product's keys and secrets. Retiring a board destroys every
+  key.
 - **Z6.** No secret on a board is shared with another board: no common private key, password, API key, reusable
   VPN key or token-signing key. What is in the image is on every board, so no secret is in the image.
 - **Z7.** The emulation is honest about its limit. Whoever is root on the board, or reads its storage with the
-  board switched off, has its keys. Such a board loses its own identity to T3 and is struck from the register
-  (I3). Because of Z6 it loses nothing of another board's or the fleet's.
+  board switched off, has its keys and can set its counters back. Such a board loses its own identity to T3 and
+  is struck from the register (I3). Because of Z6 it loses nothing of another board's or the fleet's.
 
-With hardware the slots stay and the promise grows: the key service's software provider gives way to a hardware
-provider, the update client uses the same key through PKCS#11, and callers do not change. Secure boot and a
-verified root filesystem then make `trust/` and the programs that read it tamper-proof against T3, which a
-directory cannot do.
+### 4.3 What stands behind the engine
+
+| backend | keys and operations | counters, attestation, lifecycle | what it proves |
+|---|---|---|---|
+| **emulated** (a board without the hardware, a virtual machine) | a software PKCS#11 token (SoftHSM2) with its store under `tokens/`, one store per principal, readable by that user only | files under `state/` and `id/`; a software TPM when attestation and the counters are tested for real | that provisioning, the key lifecycle, the update client's authentication, renewal and the services' authorization work; not that a key resists someone who holds the board |
+| **hardware** | the board's secure element, TPM or trusted execution environment, through its PKCS#11 module | the hardware's own counters, measurements and lifecycle | all of the above, and that a key cannot be taken, a counter cannot go back and a start cannot be faked |
+
+A program does not know which backend serves it. Moving a board's software from the emulated backend to
+hardware changes the PKCS#11 module and the platform trust interface's driver, and nothing in a caller. Secure
+boot and a verified root filesystem come with the hardware backend; they are what makes `trust/` and the
+programs that read it tamper-proof against T3, which a directory cannot do.
 
 ## 5. Identities
 
@@ -152,16 +219,16 @@ people who work on it have their own.
 
 | identity | what it is | issued by | lives for | withdrawn by |
 |---|---|---|---|---|
-| **unit** (the hardware) | the unit id: the chip's serial where it has one, else made at first start; never reused, not a secret | the board, recorded at enrolment | the board's life | retiring the board |
-| **vehicle** | the vehicle id (a VIN in a road vehicle); an entry in the register that names the units of the vehicle | the ground station, at assembly | the vehicle's life | the replacement procedure (P9) |
-| **board certificate** | role `rig`, common name = unit id, for the `device` key | the device issuer | the board's life | the register (I3) |
+| **unit** (the hardware) | the unit id: the hardware's own where it has one, else made at first start; never reused, not a secret | the engine, recorded at enrolment | the board's life | retiring the board |
+| **vehicle** | the vehicle id (a VIN in a road vehicle), given at provisioning; an entry in the register that names the units of the vehicle | the provisioning station, at assembly | the vehicle's life | the replacement procedure (P9) |
+| **board certificate** | role `rig`, common name = unit id, for the `device` key | the fleet CA, asked by a station | the board's life; renewable at a service station (P12) | the register (I3) |
 | **update client** | the unit id with the `update` key, authorized at the update server before the first contact | the provisioning station's record | the board's life | the register (I3) |
-| **release** | a signature by a release key | the release station | the release's life | the floor (U4), or removing the key (U7) |
+| **release** | a signature by a release key | the vault, for a person with the role `release` | the release's life | the floor (U4), or removing the key (A6) |
 | **service on the board** | an operating system user (section 9) | the image | the image's life | an update |
-| **operator** | a person's certificate, role `operator`, the person's name in it | the operations issuer, after the person logs in | at most 7 days | running out |
-| **service technician** | a person's certificate, role `service`, for diagnostics | the same | at most 1 day | running out |
-| **shell** | a shell certificate for one person and one unit | the release station, with the shell key, on a maintenance request | at most 8 hours | running out |
-| **ground station**, **station** | certificates with the roles `gs` and `station` | the operations issuer, on the ground station's own host, never through its network interface | 90 days, renewed by itself | replacing them |
+| **person** | a key of their own, listed in the vault with their roles: `operator`, `service`, `release` | the vault's keeper | until the keeper removes it | removing it from `people` |
+| **a person's certificate** | the person's name and roles, for that key | the vault | at most 7 days; `service` at most 1 day | running out |
+| **shell** | a shell certificate for one person and one unit | the vault, on a maintenance request | at most 8 hours | running out |
+| **ground station's services**, **stations** | certificates with the roles `gs` and `station` | the vault's keeper, at the host | 90 days, renewed at the host | replacing them |
 | **owner or user of the vehicle** | defined by the product | the product | the product's rule | the product's rule |
 
 - **I1.** The vehicle id is an entry in a list, not a proof. Nothing is allowed because a caller names a vehicle
@@ -170,57 +237,64 @@ people who work on it have their own.
   certificate gives a board its place at the ground station and nothing on another board: a board accepts no
   board certificate as a caller.
 - **I3.** **The register decides who is in the fleet today.** The ground station keeps, for every unit: unit id,
-  the public halves of its `device` and `update` keys, vehicle, hardware revision, lifecycle and state (active,
-  suspended, revoked, retired). The ground station and the update server serve a board only while the register
-  says active. A board certificate therefore needs no short life and a parked vehicle is never locked out by a
-  date; revoking a board is one entry, effective at once, because the ground station is the only party a board
-  ever proves itself to.
-- **I4.** People's certificates are not in a register on the boards, so they are short: a person's access ends by
-  running out. The lives in the table are the longest allowed; a fleet may shorten them.
-- **I5.** A person's certificate names the person. No certificate and no key is shared by a team.
+  fleet, the public halves of its `device` and `update` keys, the kind of its zone, vehicle, hardware revision,
+  lifecycle and state (active, suspended, revoked, retired). The ground station and the update server serve a
+  board only while the register says active. A board certificate therefore lasts the board's life, a parked
+  vehicle is never locked out by a date, and revoking a board is one entry, effective at once: the ground
+  station is the only party a board ever proves itself to.
+- **I4.** People's certificates are not in a register on the boards, so they are short: a person's access to a
+  board ends by running out. The lives in the table are the longest allowed; a fleet may shorten them.
+- **I5.** A person's key and certificate name one person. No certificate and no key is shared by a team. In a
+  production fleet a person's key is on a hardware token.
 - **I6.** A certificate is judged against a time the board can trust. A board never takes a time earlier than
-  `state/time` or than the build time of its release as the present, so setting a clock back does not revive a
-  certificate that ran out.
+  the engine's trusted time or than the build time of its release as the present, so setting a clock back does
+  not revive a certificate that ran out.
 
 ## 6. Provisioning: the life of a board
 
 ```
- blank ──flash──▶ manufacturing ──enrol, test, release──▶ production ──retire──▶ retired
+ blank ──flash──▶ manufacturing ──enrol, test, release──▶ production ◀──▶ service mode
                         ▲                                     │
-                        └──────────── re-flash (a new enrolment, the old entry revoked) ───┘
+                        │                                     └──retire──▶ retired
+                        └──── re-flash (a new enrolment, the old entry revoked)
 ```
 
-| | manufacturing | production |
-|---|---|---|
-| reachable on | the provisioning cable only | the zones of section 7 |
-| enrolment | open to the provisioning station | closed |
-| the station's shell key | accepted, on the cable only | removed |
-| debugging calls, plain-text com | allowed | not in the image's configuration |
-| updates | from the station | signed releases only |
+| | manufacturing | production | service mode |
+|---|---|---|---|
+| reachable on | the provisioning cable only | the zones of section 7 | as production, with the cable's service door |
+| enrolment | open to the provisioning station | closed | renewal only (P12) |
+| the station's shell key | accepted, on the cable only | removed | removed |
+| a shell | the station's | none | with a shell certificate (H5) |
+| diagnostics that change something | allowed | refused | allowed to the role `service` |
+| debugging calls, plain-text com | allowed | not in the image's configuration | as production |
+| updates | from the station | signed releases only | signed releases only |
 
 **The enrolment, one transaction:**
 
-1. The board starts in `manufacturing` on the provisioning cable and makes its keys in the zone (Z2).
-2. The board sends its unit id, the public halves of its keys and a certificate request signed with the `device`
-   key. The request proves that the board holds the key.
-3. The station checks the board against the production list (a serial that is expected, not yet enrolled) and,
-   where the hardware can, its attestation.
-4. The device issuer signs the board certificate. The station sends it back with nothing secret in the answer.
-5. The station writes the manufacturing record: unit id, serial, hardware revision, both public keys, the
-   certificate's serial, the image, the time, the station and the worker.
-6. The station enters the unit in the register and authorizes its update client at the update server, so that
-   nobody accepts a board by hand later.
+1. The board starts in `manufacturing` on the provisioning cable. The provisioning begins through the engine,
+   and the board makes its keys in the zone (Z2).
+2. The board sends its unit id, the public halves of its keys, the kind of its zone and a certificate request
+   signed with the `device` key. The request proves that the board holds the key; a hardware zone adds its
+   attestation.
+3. The station checks the board against the production list: a unit that is expected and not yet enrolled.
+4. The station asks the vault's signer, which signs the board certificate. The station sends it back; nothing
+   secret is in the answer.
+5. The station writes the manufacturing record: unit id, serial, hardware revision, the kind of zone, both
+   public keys, the certificate's serial, the image, the time, the station and the worker.
+6. The station enters the unit in the register under its fleet and authorizes its update client at the update
+   server, so that nobody accepts a board by hand later.
 7. The board is tested, then released: the manufacturing access is closed, the temporary credentials are removed,
-   `id/lifecycle` becomes `production`. From here the board takes nothing that is not signed by a release key.
+   provisioning is finalized through the engine and the lifecycle becomes `production`. From here the board takes
+   nothing that is not signed by a release key.
 
 - **P1.** A board is genuine because the fleet's factory enrolled it: on a board without attestation that means
   "it was on the provisioning cable, on the production list, under a worker's name". The provisioning cable is a
   closed network for this reason alone, and it carries nothing else.
-- **P2.** The station is known to the board and to the ground station: its shell key is in the manufacturing
-  image, its certificate has the role `station`. A worker operates the station and never holds a key of an
-  issuer; the station holds the device issuer's key and no other signing key.
-- **P3.** The trust anchors (`trust/`) come with the image, which the release station signed. They are not
-  fetched at enrolment from a server.
+- **P2.** A station is known to the board and to the vault: its shell key is in the manufacturing image, its
+  certificate has the role `station`. A worker operates the station and never holds a key of the fleet; the
+  station holds none either, it asks the signer (A2, A3).
+- **P3.** The trust anchors (`trust/`) come with the image, which a release key signed. They are not fetched at
+  enrolment from a server. An image is therefore built for one fleet.
 - **P4.** Every secret that must travel to a board at enrolment is for one board, for one use, and short-lived.
   The VPN key that lets a board join is the example: one board, one use, gone within a day.
 - **P5.** Release to production is one step with a check behind it, and it is recorded. A board that fails the
@@ -228,14 +302,26 @@ people who work on it have their own.
 - **P6.** **A board that cannot be reached at enrolment** (one that is flashed by a card and first starts far from
   the station) may be given its keys: the station makes them, writes them to that board's medium, records the
   public halves and destroys its copies in the same step. The medium is a secret until the board has started and
-  moved the keys into its zone. The station keeps no private key of any board afterwards and can make none again.
-- **P7.** At vehicle assembly the units of a vehicle are entered under its vehicle id, a vehicle of several boards
-  gets its bus key, and the software each unit runs is recorded as built.
+  imported the keys into its zone. The station keeps no private key of any board afterwards and can make none
+  again.
+- **P7.** **Vehicle assembly.** Provisioning gives the vehicle its vehicle id: the units of a vehicle are entered
+  under it, a vehicle of several boards gets its bus key, and the software each unit runs is recorded as built.
+  Who owns the vehicle is no part of provisioning and no entry of the register.
 - **P8.** In the field a board joins the VPN, reports to the update server and is served, with no hand needed.
 - **P9.** **Replacement.** A new board is enrolled as a new unit and entered under the vehicle by an operator;
   the old unit is revoked in the same step. Nothing of the old board's zone moves to the new one.
-- **P10.** **A new owner.** The product erases its slots and its data (Z5); the board's identity stays.
-- **P11.** **Retiring.** The unit is revoked in the register, its VPN membership is removed, its zone is erased.
+- **P10.** **A new owner.** The product destroys its keys and secrets and erases its data (Z5); the board's
+  identity stays.
+- **P11.** **Retiring.** The unit is revoked in the register, its VPN membership is removed, and the engine
+  destroys every key on an authorization from the vault.
+- **P12.** **Renewal at a service station.** A board's certificate, and its keys if wanted, can be renewed on the
+  cable by a station, in service mode: the board makes the new key in its zone, the station asks the signer for
+  the certificate of a unit that the register knows, the register takes the new public halves and the former
+  certificate is struck. This is the only way a board's keys change, and it happens where a person stands
+  beside the vehicle.
+- **P13.** **Service mode** is entered on the cable by a person with the role `service`, whose certificate the
+  board checks; it ends by itself at a set time, at the next start, or when the person ends it. It is recorded on
+  the board and at the ground station.
 
 ## 7. Networks and zones
 
@@ -246,9 +332,9 @@ anything arriving is to drop it. A service listens on the interface of the zone 
 |---|---|---|---|
 | **board** | loopback and Unix sockets | whatever the board's own services offer each other | - |
 | **vehicle** | the Ethernet between the boards of one vehicle, the vehicle's buses | the message bus (TIPC) with the bus key; diagnostics | the same |
-| **cable** | the service port: the provisioning cable in manufacturing, a technician's cable in production | manufacturing: the station's shell and enrolment. Production: diagnostics, com, a shell with a certificate | answers |
+| **cable** | the service port: the provisioning cable in manufacturing, a technician's cable in production | manufacturing: the station's shell and enrolment. Production: diagnostics, com. Service mode: also renewal and a shell with a certificate | answers |
 | **public** | Wi-Fi, mobile data, anything towards the internet | nothing | the VPN's own traffic, time, and what a product names |
-| **fleet** | the VPN to the ground station | from the ground station only: com (7700, 7710, 7711), a shell with a certificate | to the ground station only: the update server and the fleet's API (443) |
+| **fleet** | the VPN to the ground station | from the ground station only: com (7700, 7710, 7711) | to the ground station only: the update server and the fleet's API (443) |
 
 - **N1.** The VPN is a zone, not a proof (principle 3). What arrives from it meets the same firewall, the same
   mutual TLS and the same roles as on a cable. A stranger who becomes a member of the VPN (T9) reaches closed
@@ -266,43 +352,45 @@ anything arriving is to drop it. A service listens on the interface of the zone 
   certificate of the role `service` a tester may read what identifies the board and nothing else (H4).
 - **N7.** The ground station offers three doors, each for one kind of caller with its own certificate: boards
   (the update server), stations, and people. It listens on the fleet zone and on its own host, never on every
-  interface. No door adds a right to a caller that has not proven who it is.
+  interface. No door adds a right to a caller that has not proven who it is, and no door leads into the vault:
+  the signer is asked, and answers by A3.
 
 ## 8. Updates
 
 ```
- build ──▶ release station: approve, sign ──▶ ground station: choose vehicles, deliver ──▶ board: check, install,
-                                                                                         prove healthy, report
+ build ──▶ a person with the role release signs for it ──▶ the vault signs ──▶ the ground station chooses
+ vehicles and delivers ──▶ the board checks, installs, proves healthy, reports
 ```
 
 A board installs an update only when **all** of these hold, and it checks them itself:
 
 1. it is signed by a release key in `trust/release/`;
 2. it is for this kind of board and fits what is installed (hardware, runtime and dependency versions);
-3. its security version is not below `state/floor`;
+3. its security version is not below the engine's floor;
 4. the vehicle is in a state that allows installing;
 5. after installing, the board proves healthy within the time given; otherwise it goes back by itself.
 
-- **U1.** Only the release station signs. A build machine, the ground station and the update server can each be
-  taken over without a board installing anything the release station did not sign (T6, T7).
-- **U2.** Signing is a person's decision on a tested build, at a station that builds nothing itself.
+- **U1.** Only the vault signs, and only for a person with the role `release` (A4). A build machine, the update
+  server and the ground station's other services can each be taken over without a board installing anything
+  that no such person signed for (T6, T7).
+- **U2.** Signing is a person's decision on a tested build. The build machine does not hold the person's key.
 - **U3.** There is one admission for everything a production board installs: a whole image, a runtime, a package
   set, an application, a plugin, a configuration. No second road (a direct install, a copy by shell, a fetch
   from a store) leads around it.
 - **U4.** **No way down.** Every release carries a security version: a number that rises when a release closes a
-  hole. A board stores the highest one it has committed as its floor and refuses anything below. Going back to
-  the former release after a failed installation stays possible: the floor rises only at commit.
+  hole. The engine keeps the highest one the board has committed as its floor, in a counter that only rises, and
+  the board refuses anything below. Going back to the former release after a failed installation stays possible:
+  the floor rises only at commit. Putting an old copy of the storage back does not lower the floor on a hardware
+  zone.
 - **U5.** The programs that install (the update client and its modules) run as root and are part of what must be
   trusted. They come only with the image or a signed update, and each refuses on a production board what the
   update client has not verified.
-- **U6.** An update never touches the zone except `trust/` and `state/`, each by one named step.
-- **U7.** **Changing the release key.** Every board holds the working key and a spare whose private half is in a
-  safe. An update signed by either may replace the list. A lost or stolen working key is removed by an update the
-  spare signs.
-- **U8.** What the ground station can do if it is taken over: choose among genuine releases at or above the
-  floor that fit a board, or hold updates back. It cannot install its own code. A second signature per vehicle
-  (the director of Uptane) would close the rest; it is the next step when a regulation asks for it, and nothing
-  here stands in its way.
+- **U6.** An update never touches the zone except `trust/` and the floor, each by one named step.
+- **U7.** A fallen release key is removed by an update the spare signs (A7).
+- **U8.** What the ground station's services can do if they are taken over (T6): choose among genuine releases at
+  or above the floor that fit a board, or hold updates back. They cannot install their own code. A second
+  signature per vehicle (the director of Uptane) would close the rest; it is the next step when a regulation
+  asks for it, and nothing here stands in its way.
 - **U9.** Every installation, refused or done, is reported with its reason and kept in the register: what each
   unit runs is known, not assumed.
 
@@ -310,9 +398,9 @@ A board installs an update only when **all** of these hold, and it checks them i
 
 | user | runs | may |
 |---|---|---|
-| root | the update client and its modules, the firewall's apply step, the shell server, the VPN client | everything; kept small for that reason |
+| root | the update client and its modules, the firewall's apply step, the shell server, the VPN client, the provisioning program | everything; kept small for that reason |
 | the platform's user | the supervisor and the platform services | the message bus, the configuration store |
-| the key service's user | the key service | read `keys/` of its slots |
+| the key service's user | the key service | the platform services' keys in the engine |
 | application users (at least one, never the platform's) | what a product adds: applications, plugins | what the product grants; not the bus unless they are platform applications of a signed release |
 
 - **B1.** The message bus is **one** trust domain. A process on it can ask anything of any service on it, and a
@@ -324,7 +412,7 @@ A board installs an update only when **all** of these hold, and it checks them i
   outside) runs as another user, without the bus, and reaches the platform through a door that names what it may
   ask.
 - **B4.** No secret is written to a log, a trace or the configuration store. A VPN key, a token or a password
-  that a service needs is a zone slot.
+  that a service needs is kept by the engine.
 - **B5.** Refusals are events: a refused certificate, a refused update, a dropped connection, a call without the
   role. They are recorded on the board and reach the ground station, so an attack that fails is still seen.
 - **B6.** The configuration store holds settings, never authority. No value in it names a program to start, a
@@ -332,33 +420,34 @@ A board installs an update only when **all** of these hold, and it checks them i
 
 ## 10. People
 
-- **H1.** A person proves who they are to the ground station before anything else: a login of their own, with a
-  second factor in a production fleet. Being on the VPN proves nothing (N1).
-- **H2.** A logged-in person receives a certificate for their role (I4), made for a key that was made on their
-  own machine. The ground station records who received what, and when.
+- **H1.** A person is known to a fleet by a key of their own, which the vault's keeper lists with the person's
+  roles. Being on the VPN proves nothing (N1), and there is no password that opens the ground station.
+- **H2.** A listed person receives a short certificate for that key and those roles (A3, I4). The key was made on
+  the person's machine or token and never leaves it. The vault's log says who received what, and when.
 - **H3.** **Maintenance is diagnostics, not a shell.** What a technician needs is offered as diagnostic services
   and com calls with a role.
 - **H4.** Diagnostics that change something (writing a value, a routine, a reset) need the role `service`, proven
-  on the diagnostic connection itself by certificate (the authentication service of ISO 14229, 0x29).
+  on the diagnostic connection itself by certificate (the authentication service of ISO 14229, 0x29), and
+  service mode (P13).
 - **H5.** **A shell is the exception.** A production board accepts no password and holds no installed shell key.
-  It accepts only a shell certificate that names this unit, signed by the key in `trust/shell-ca.pub`, at most 8
-  hours long, and only on the cable and fleet zones. Each one is issued at the release station on a maintenance
-  request, to a named person, and recorded. The shell key is not on the ground station: taking the ground
-  station opens no shell. No installed key opens every board.
+  In service mode it accepts a shell certificate that names this unit, signed by the key in `trust/shell-ca.pub`,
+  at most 8 hours long, on the cable zone. The vault issues each one on a maintenance request, to a named person
+  with the role `service`, and logs it; a fleet may ask for a second person's consent. No installed key opens
+  every board.
 - **H6.** The fleet tools' shell access (colony's) is a manufacturing and development tool. On a production board
   its key is gone (P5) and its work is done by updates (U3).
-
 - **H7.** There is no other remote hand. The update system's remote terminal, file transfer and port forwarding,
   and the VPN's own shell feature, are not in a production image.
 
 | | development fleet | production fleet |
 |---|---|---|
-| shell | developers' keys | a certificate per request (H5) |
+| zone and vault | may be emulated | hardware for the zone (Z9); the vault on a machine of its own (A8) |
+| shell | developers' keys | a certificate per request, in service mode (H5) |
 | root password | none | none |
 | serial console, JTAG | open | closed or with a credential |
 | com | may be plain on a developer's own machine | mutual TLS |
 | debugging calls | on request | absent |
-| updates | signed by the development release key | signed by the production release key |
+| updates | signed by the development fleet's release key | signed by the production fleet's release key |
 
 ## 11. If one part falls
 
@@ -366,12 +455,12 @@ A board installs an update only when **all** of these hold, and it checks them i
 |---|---|---|
 | one board (T3, T5) | that board's identity until it is revoked | Z6, I2, I3, N2 |
 | an application on a board (T4) | that application's rights | B1, B3, Z3 |
-| the update server or the ground station (T6) | choice among genuine releases; operation of boards through com until the issuer is struck; no shell, no code of its own | A2, A6, U1, U4, U8, H5, H7, B6 |
-| a build machine (T7) | a bad build that nobody signed | U1, U2 |
-| an operator's or technician's credential (T8) | that role until the certificate runs out | I4, H2, H5 |
-| a provisioning station (T8) | false boards, which the register must still admit | A3, I3, P2 |
+| a service of the ground station, or the update server (T6) | choice among genuine releases; operation of boards through com, within com's table; no signature, no shell, no code of its own | A2, A3, A4, U1, U4, U8, H7, B6 |
+| a build machine (T7) | a bad build that nobody signed for | U1, U2 |
+| a person's key (T8) | that person's roles until the keeper removes the key and the last certificate runs out | I4, H2, H5 |
+| a station (T8) | certificates for false boards, which the register must still admit | A3, I3, P2 |
 | the VPN's membership (T9) | closed doors | N1, N3 |
-| the working release key | signed software, until the spare removes the key | U7; the reason it is offline |
+| the vault (T10) | the fleet, until the spare's update replaces its keys on every board | A7; and with hardware, no key to carry away (A8) |
 
 ## 12. Standards this follows
 
@@ -382,6 +471,8 @@ A board installs an update only when **all** of these hold, and it checks them i
 | Uptane | the split between who makes a release and who assigns it; its second signature is left as the next step (U8) |
 | IEEE 802.1AR | a stable identity per device, bound to a key made in the device |
 | ISO 14229 (UDS) | certificate authentication for diagnostics (0x29) |
+| PKCS#11 | the engine's interface for keys and operations, on every backend |
+| GlobalPlatform TEE, TPM 2.0, PSA Crypto | what a hardware backend is built from: protected keys, sealed storage, measurements, attestation, counters |
 | AUTOSAR Adaptive | key slots behind a provider (crypto), roles per call (com), intrusion events (idsm) |
 
 R155 and R156 ask for an organization's process and its evidence. This page gives the technical rules such a
