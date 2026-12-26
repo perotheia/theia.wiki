@@ -67,6 +67,8 @@ verify key.
 | 17 | The ground station makes the key that lets a board join the VPN for one use and an hour, but its lifetime setting has no upper bound; the older enrolment client still defaults to a reusable key of 90 days; a second way to join reads a key from the configuration store. | P4, B4 | ground-station `vpn.py`, `enroll/tailscale_client.py`, theia `services/nm` |
 | 18 | No lifecycle: nothing tells a manufacturing board from a production one; no release step; no register beyond the update server's list and the signer's log. A board certificate lasts 90 days and is renewed by shell. | P5, I3, P12 | all three |
 | 19 | A board accepts another board's certificate as a caller of com's reading calls, and logs and traces need only that. | I2, N3 | theia `com_authz.hpp` |
+| 20 | Settings that switch a check off are plain settings, and none of them asks what kind of unit it is on: an update that is not verified (`allow_unverified_ota` in colony's client setup, `--unsigned` in the publishing tool), a server that is not checked (`MENDER_INSECURE`, `--insecure` in the enrolment tools), com without its certificate check (`THEIA_COM_INSECURE`), development certificates let into a release (`--allow-dev-certs`), the health wait after an update set to nothing (`THEIA_OTA_HEALTH_WAIT_S=0`). Each is there for a bench; on a production unit each is a way round a rule. | U3, U5, N3, B4 | colony `tasks/mender-client-common.yml`; ground-station `tools/swp-publish.sh`, `mender/server/`; theia `com_tls.hpp`, `tools/theia.py`, `platform/runtime/ota/` |
+| 21 | The command line carries a login for the release store as a fallback when none is given, the same in every checkout. The store's runtime plane is readable without a login by design (a board is protected by the release signature, not by the store), so who may WRITE there is what matters, and that login must not have a default. Who may sign in to a store that is deployed is outside this model, as for the update server (U10); a login written into a public source is not. | U1, U3 | theia `tools/theia.py`; ground-station `docker-compose.yml` |
 
 ## 3. The work, in the order to do it
 
@@ -124,6 +126,7 @@ in section 2 has moved to section 1.
 | T11 | The security version in every release and the floor in the engine. (U4) | A release below the floor is refused; a failed update still goes back. |
 | T12 | Trusted time. (I6) | A board with its clock set back refuses a certificate that ran out. |
 | T13 | Refusals as events that reach the ground station. (B5) | Each refusal above is seen there. |
+| T14 | (theia, with colony and the ground station) No setting switches a check off on a unit whose lifecycle is `production`: each of the settings of gap 20 is read together with the lifecycle from the zone and refused there, with the refusal logged; on a `manufacturing` unit it works and says so at every start. The command line has no built-in login for the release store: without one it stops and says which variable is missing. (U3, U5, N3, B4) | On a production unit each setting of gap 20 changes nothing and leaves a line; a release with a development certificate is refused; the publishing tool refuses `--unsigned` for a fleet. |
 
 ## 4. The first scenario
 
