@@ -7,7 +7,7 @@ whom and by which key. It covers the three parts of a fleet: the software on a b
 [ground station's setup](https://github.com/perotheia/ground-station/wiki/Setup)). Where one of them disagrees with
 this page, this page is the rule and the other page is to be mended.
 
-> Version 0.7, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
+> Version 0.8, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
 > rule today: what the code keeps and what is missing is on the page [[Security alignment|Security-Alignment]],
 > and a rule that is not yet kept is work to do, not a reason to change the rule.
 
@@ -98,8 +98,8 @@ page, the API, the update server and the fleet tools ask the signer, and the sig
 | who asks the signer | proves itself by | may receive |
 |---|---|---|
 | a provisioning or service station | its `station` certificate | a board certificate, for a unit on the production list (P3) or one in the register (P12), role `rig` only |
-| a person of the fleet | the key listed for them in `people` | their own short certificate, with the roles listed for them and no other |
-| a person with the role `release` | their certificate, and their own signature over the artifact's checksum | the release key's signature on that artifact |
+| a person of the fleet | the key listed for them in `people` | their own short certificate for ONE role that is listed for them; a person with two roles holds two certificates |
+| a person with the role `release` | their own signature over the artifact's checksum, made with the key listed for them (the role gives no certificate) | the release key's signature on that artifact |
 | a person with the role `service` | their certificate, a maintenance request naming one unit | a shell certificate for that unit (H5) |
 | the fleet owner, at the host itself | being at the host | a new fleet; the ground station's and the stations' certificates; a change to `people` |
 
