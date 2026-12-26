@@ -7,7 +7,7 @@ whom and by which key. It covers the three parts of a fleet: the software on a b
 [ground station's setup](https://github.com/perotheia/ground-station/wiki/Setup)). Where one of them disagrees with
 this page, this page is the rule and the other page is to be mended.
 
-> Version 0.5, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
+> Version 0.6, 26 December 2026. This page states what must hold. It does not claim that the code keeps every
 > rule today: what the code keeps and what is missing is on the page [[Security alignment|Security-Alignment]],
 > and a rule that is not yet kept is work to do, not a reason to change the rule.
 
@@ -302,7 +302,8 @@ people who work on it have their own.
 - **P3.** The trust anchors (`trust/`) come with the image, which a release key signed. They are not fetched at
   enrolment from a server. An image is therefore built for one fleet.
 - **P4.** Every secret that must travel to a board at enrolment is for one board, for one use, and short-lived.
-  The VPN key that lets a board join is the example: one board, one use, gone within a day.
+  The VPN key that lets a board join is the example, in a fleet that has a VPN: one board, one use, gone
+  within a day.
 - **P5.** Release to production is one step with a check behind it, and it is recorded. A board that fails the
   check stays in manufacturing. Going back from production to manufacturing is a re-flash and a new enrolment.
 - **P6.** **A board that cannot be reached at enrolment** (one that is flashed by a card and first starts far from
@@ -313,7 +314,9 @@ people who work on it have their own.
 - **P7.** **Vehicle assembly.** Provisioning gives the vehicle its vehicle id: the units of a vehicle are entered
   under it, a vehicle of several boards gets its bus key, and the software each unit runs is recorded as built.
   Who owns the vehicle is no part of provisioning and no entry of the register.
-- **P8.** In the field a board joins the VPN, reports to the update server and is served, with no hand needed.
+- **P8.** In the field a board reaches the ground station, reports to the update server and is served, with no
+  hand needed. Where the ground station cannot be reached otherwise (remote boards), the board joins the
+  fleet's VPN for that; a fleet whose boards reach it on a network of their own needs none.
 - **P9.** **Replacement.** A new board is enrolled as a new unit and entered under the vehicle by an operator;
   the old unit is revoked in the same step. Nothing of the old board's zone moves to the new one.
 - **P10.** **A new owner.** The product destroys its keys and secrets and erases its data (Z5); the board's
@@ -340,9 +343,10 @@ anything arriving is to drop it. A service listens on the interface of the zone 
 | **vehicle** | the Ethernet between the boards of one vehicle, the vehicle's buses | the message bus (TIPC) with the bus key; diagnostics | the same |
 | **cable** | the service port: the provisioning cable in manufacturing, a technician's cable in production | manufacturing: the station's shell and enrolment. Production: diagnostics, com. Service mode: also renewal and a shell with a certificate | answers |
 | **public** | Wi-Fi, mobile data, anything towards the internet | nothing | the VPN's own traffic, time, and what a product names |
-| **fleet** | the VPN to the ground station | from the ground station only: com (7700, 7710, 7711) | to the ground station only: the update server and the fleet's API (443) |
+| **fleet** | the road to the ground station: a VPN when the fleet serves remote boards, otherwise the network the board reaches it on | from the ground station only: com (7700, 7710, 7711) | to the ground station only: the update server and the fleet's API (443) |
 
-- **N1.** The VPN is a zone, not a proof (principle 3). What arrives from it meets the same firewall, the same
+- **N1.** The VPN is access, not authority: a zone, not a proof (principle 3). A fleet adds it when it serves
+  boards it cannot reach otherwise, and a fleet without one is no less safe. What arrives from it meets the same firewall, the same
   mutual TLS and the same roles as on a cable. A stranger who becomes a member of the VPN (T9) reaches closed
   doors.
 - **N2.** In the VPN a board reaches the ground station and no other board; the VPN's own rules and the board's
